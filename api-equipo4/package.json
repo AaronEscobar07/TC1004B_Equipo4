@@ -1,0 +1,18 @@
+{
+  "name": "restapi-equipo4",
+  "version": "2.0.0",
+  "description": "API REST única de Eco-Tracker IoT (5 nodos) con PostgreSQL · TC1004B · Equipo 4",
+  "main": "RestApi-Equipo4-app.js",
+  "scripts": {
+    "start": "node RestApi-Equipo4-app.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "ISC",
+  "dependencies": {
+    "dotenv": "^17.2.3",
+    "express": "^5.1.0",
+    "pg": "^8.16.3"
+  }
+}
