@@ -3,6 +3,7 @@
 // Punto de entrada: crea el servidor, monta las rutas, maneja errores y lo enciende.
 // Ejecutar con:  npm start
 const express = require('express');
+const path = require('path');
 const C = require('./RestApi-Equipo4-constants');
 const { pool, ErrorApi } = require('./RestApi-Equipo4-db');
 const router = require('./RestApi-Equipo4-router');
@@ -23,6 +24,8 @@ app.use((req, res, next) => {
 });
 
 // ---------- 2. Rutas ----------
+// Dashboard (página estática): http://localhost:3000/dashboard
+app.use('/dashboard', express.static(path.join(__dirname, 'public', 'dashboard')));
 app.get('/', (req, res) => res.json({ ok: true, mensaje: `API Eco-Tracker IoT · Equipo 4. Endpoints en ${C.API_PREFIX}` }));
 app.use(C.API_PREFIX, router);
 

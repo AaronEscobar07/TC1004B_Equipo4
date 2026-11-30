@@ -33,3 +33,6 @@ UPDATE umbral SET valorMax = 4095, valor = 200 WHERE idUmbral = 11;
 COMMIT;
 
 SELECT idEntrada, tipo, modelo, idNodo FROM dispositivo_entrada ORDER BY idEntrada;
+
+SELECT idEntrada, modelo FROM dispositivo_entrada ORDER BY idEntrada;
+SELECT valor, valorMax FROM umbral WHERE idUmbral = 11;

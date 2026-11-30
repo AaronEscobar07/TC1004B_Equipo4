@@ -26,6 +26,8 @@ const router = express.Router();
 for (const n of [1, 2, 3, 4, 5]) {
   router.use(require(`./routers/nodo${n}`));
 }
+// Datos del dashboard (GET /api/dashboard)
+router.use(require('./routers/dashboard'));
 
 // ---------- Sistema ----------
 router.get('/salud', async (req, res) => {
