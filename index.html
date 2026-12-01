@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eco-Tracker IoT</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: friendly, clear, student-expo; one tap to each resource.
+   IDEA: the team's poster turned into a pocket link card (Linktree-style column).
+   PICTURE: the Eco-Tracker logo on a white sky wave over the poster's forest green.
+   COLOUR and TYPE: forest #33443c ground, sage #81a969 support, sun #f6b81a accent, navy #014763 from the panel; Inter.
+   LAYOUT: one centered 600px column: logo, title, about, three big buttons, poster, photos, team. */
+:root{
+  color-scheme:dark;
+  --forest:#33443c;--forest-2:#2a3832;--forest-3:#3d5147;
+  --sage:#81a969;--sage-soft:#a9c896;--teal:#71a58d;
+  --navy:#014763;--sun:#f6b81a;--white:#ffffff;--ink:#1f2b25;
+  --line:rgba(255,255,255,.14);--muted:rgba(255,255,255,.74);
+}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--forest);color:var(--white);font:16px/1.55 "Inter",system-ui,sans-serif;overflow-x:clip}
+a{color:inherit}
+.sky{position:relative;background:var(--white);color:var(--ink);padding:36px 20px 96px;text-align:center}
+.sky svg.wave{position:absolute;left:0;right:0;bottom:-1px;width:100%;height:90px;display:block}
+.logo{width:132px;height:132px;margin:0 auto 14px;border-radius:50%;background:#fff;display:grid;place-items:center;box-shadow:0 10px 30px rgba(1,71,99,.18),0 0 0 6px rgba(129,169,105,.25)}
+.logo img{width:96px;height:auto;display:block}
+.brand{font-weight:800;font-size:clamp(38px,8vw,52px);line-height:1.02;letter-spacing:-.02em;margin:0;color:var(--forest)}
+.full{max-width:560px;margin:12px auto 0;font-size:17px;font-weight:500;line-height:1.4;color:var(--navy);text-wrap:balance}
+.meta{max-width:560px;margin:12px auto 0;font-size:14px;color:#4d5c54;text-wrap:balance}
+main{max-width:600px;margin:0 auto;padding:0 18px 56px}
+section{margin-top:34px}
+h2{font-size:22px;line-height:1.15;margin:0 0 14px;font-weight:700}
+.about{background:var(--forest-3);border:1px solid var(--line);border-radius:20px;padding:22px 22px 20px}
+.about p{margin:0 0 12px;color:var(--muted)}
+.about p.goal{color:var(--white);font-size:17px;font-weight:500;border-left:4px solid var(--sun);padding-left:14px;margin-bottom:16px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
+.chips li{font-size:13px;padding:6px 11px;border-radius:999px;background:rgba(129,169,105,.18);color:#d9ead0;border:1px solid rgba(129,169,105,.35)}
+.links{display:grid;gap:14px}
+.btn{display:flex;align-items:center;gap:14px;min-height:72px;padding:12px 18px 12px 12px;border-radius:18px;background:var(--white);color:var(--ink);text-decoration:none;box-shadow:0 6px 0 var(--forest-2);transition:transform .15s ease,box-shadow .15s ease}
+.btn:hover{transform:translateY(-2px);box-shadow:0 8px 0 var(--forest-2)}
+.btn:active{transform:translateY(3px);box-shadow:0 3px 0 var(--forest-2)}
+.btn:focus-visible,.member a:focus-visible,.member button:focus-visible,.poster button:focus-visible,.lb button:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
+.ico{flex:none;width:48px;height:48px;border-radius:13px;display:grid;place-items:center}
+.ico svg{width:26px;height:26px}
+.i-doc{background:var(--navy);color:#fff}.i-dash{background:var(--sage);color:#fff}.i-vid{background:var(--sun);color:var(--ink)}
+.btxt{flex:1;text-align:left}
+.btxt b{display:block;font-size:17px;font-weight:700;line-height:1.2}
+.btxt small{display:block;font-size:13px;color:#5b6a62;margin-top:2px}
+.arrow{flex:none;width:20px;height:20px;color:#8a978f}
+.btn.off{background:rgba(255,255,255,.1);color:var(--white);box-shadow:none;border:2px dashed rgba(255,255,255,.35);cursor:not-allowed}
+.btn.off:hover{transform:none}
+.btn.off .btxt small{color:var(--muted)}
+.qr{display:grid;grid-template-columns:150px minmax(0,1fr);gap:18px;align-items:center;background:var(--forest-3);border:1px solid var(--line);border-radius:20px;padding:16px}
+.qr img{width:100%;height:auto;display:block;border-radius:12px;background:#fff}
+.qr h2{margin-bottom:6px}.qr p{margin:0;color:var(--muted)}
+@media(max-width:420px){.qr{grid-template-columns:120px minmax(0,1fr);gap:14px}.qr h2{font-size:19px}}
+.poster{position:relative;border-radius:18px;overflow:hidden;background:var(--forest-2);border:1px solid var(--line)}
+.poster button{all:unset;display:block;width:100%;cursor:zoom-in}
+.poster img{display:block;width:100%;height:auto;aspect-ratio:3899/5197;background:#2a3832}
+.poster .tag{position:absolute;right:12px;bottom:12px;background:rgba(31,43,37,.86);color:#fff;font-size:13px;padding:8px 12px;border-radius:999px;display:flex;gap:6px;align-items:center;pointer-events:none}
+.hint{font-size:13px;color:var(--muted);margin:10px 2px 0}
+.gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.slot{aspect-ratio:4/5;border-radius:16px;border:2px dashed rgba(169,200,150,.55);background:linear-gradient(180deg,rgba(208,236,250,.08),rgba(129,169,105,.12));display:grid;place-items:center;text-align:center;color:var(--sage-soft);font-size:13px;padding:8px}
+.slot svg{width:30px;height:30px;display:block;margin:0 auto 6px;opacity:.8}
+.slot img{width:100%;height:100%;object-fit:cover;border-radius:14px}
+.team{background:var(--white);color:var(--ink);border-radius:22px;padding:22px 18px 10px}
+.team h2{color:var(--forest)}
+.team .sub{margin:-6px 0 12px;font-size:14px;color:#5b6a62}
+.member{display:grid;grid-template-columns:44px minmax(0,1fr);gap:4px 12px;padding:14px 0;border-top:1px solid #e3e9e5}
+.av{grid-row:span 2;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:15px;color:#fff;background:var(--teal)}
+.name{font-weight:700;line-height:1.25}
+.name span{display:block;font-weight:400;font-size:13px;color:#5b6a62;font-variant-numeric:tabular-nums}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.acts a,.acts button{font:500 13px/1 "Inter",sans-serif;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border-radius:999px;text-decoration:none;border:1px solid #cdd8d1;background:#f4f7f5;color:var(--ink);cursor:pointer;white-space:nowrap}
+.acts a.li{background:var(--navy);border-color:var(--navy);color:#fff}
+.acts svg{width:15px;height:15px}
+.mail{font-size:13px;color:var(--navy);overflow-wrap:anywhere}
+footer{text-align:center;font-size:13px;color:var(--muted);padding:8px 18px 40px}
+footer b{color:var(--white);font-weight:500}
+.lb{position:fixed;inset:0;background:rgba(18,26,22,.96);z-index:20;display:none;flex-direction:column}
+.lb.open{display:flex}
+.lb .bar{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;color:#fff;font-size:14px}
+.lb .bar div{display:flex;gap:8px}
+.lb button{font:500 14px "Inter",sans-serif;min-width:44px;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;cursor:pointer}
+.lb .stage{flex:1;overflow:auto;padding:0 14px 20px;text-align:center}
+.lb .stage img{width:100%;max-width:900px;height:auto;transition:max-width .2s ease}
+.lb.z .stage img{max-width:2200px;width:2200px}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);background:var(--sun);color:var(--ink);font-weight:500;font-size:14px;padding:10px 16px;border-radius:999px;opacity:0;transition:.2s;pointer-events:none;z-index:30}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+@media(max-width:420px){.gallery{gap:7px}.slot{font-size:12px}.btn{min-height:66px}.btxt b{font-size:16px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<header class="sky">
+  <div class="logo"><img src="logo.png" alt="Logo de Eco-Tracker IoT: panel solar, sol, señal Wi-Fi y hoja"></div>
+  <h1 class="brand">Eco-Tracker IoT</h1>
+  <p class="full">Módulo IoT de optimización y mantenimiento autónomo para paneles solares residenciales</p>
+  <p class="meta">TC1004B Implementación de Internet de las Cosas · Grupo 502 · Equipo 4<br>Tecnológico de Monterrey, Campus Monterrey</p>
+  <svg class="wave" viewBox="0 0 1440 90" preserveAspectRatio="none" aria-hidden="true"><path d="M0,40 C240,95 520,90 760,55 C1000,20 1220,10 1440,48 L1440,90 L0,90 Z" fill="#33443c"/></svg>
+</header>
+
+<main>
+  <section aria-labelledby="t-about" style="margin-top:8px">
+    <h2 id="t-about">¿De qué trata?</h2>
+    <div class="about">
+      <p class="goal">Automatizar la orientación, la limpieza y el enfriamiento de un panel solar residencial, y registrar cada acción en la nube, para aprovechar más energía con componentes de bajo costo.</p>
+      <p>En un techo de Monterrey, el polvo, la orientación fija y el calor del inversor reducen la energía que entrega un panel, y revisarlo implica subir al techo. Eco-Tracker IoT es un prototipo que mide el estado del panel, decide qué hacer en cada subsistema y guarda todo en una base de datos que se consulta desde un tablero web.</p>
+      <ul class="chips" aria-label="Componentes del proyecto">
+        <li>Seguidor solar</li><li>Control térmico</li><li>Limpieza</li><li>Seguridad</li><li>Selección de modo</li>
+        <li>ESP32 + NodeMCU</li><li>API REST en Node.js</li><li>PostgreSQL en la nube</li><li>ODS 7 · 9 · 13</li>
+      </ul>
+    </div>
+  </section>
+
+  <section aria-labelledby="t-links">
+    <h2 id="t-links">Explora el proyecto</h2>
+    <div class="links">
+      <a class="btn" href="https://tecmx-my.sharepoint.com/:w:/g/personal/a00843852_tec_mx/cQrIZkd641xJSp0blvWlsziSEgUDt4nxSvRKx5d_8PxhkDxUfg" target="_blank" rel="noopener">
+        <span class="ico i-doc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg></span>
+        <span class="btxt"><b>Reporte técnico</b><small>Documento completo en SharePoint</small></span>
+        <svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M9 7h8v8"/></svg>
+      </a>
+      <a class="btn" href="https://eco-tracker-iot.onrender.com/dashboard/" target="_blank" rel="noopener">
+        <span class="ico i-dash"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg></span>
+        <span class="btxt"><b>Dashboard en tiempo real</b><small>Datos del sistema en vivo</small></span>
+        <svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M9 7h8v8"/></svg>
+      </a>
+      <a class="btn" href="https://youtu.be/4HDeiYQaMuY" target="_blank" rel="noopener">
+        <span class="ico i-vid"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg></span>
+        <span class="btxt"><b>Video del proyecto</b><small>Míralo en YouTube</small></span>
+        <svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M9 7h8v8"/></svg>
+      </a>
+    </div>
+  </section>
+
+  <section aria-labelledby="t-qr">
+    <div class="qr">
+      <img src="qr-dashboard.png" alt="Código QR que abre el dashboard de Eco-Tracker IoT" width="666" height="786" loading="lazy">
+      <div>
+        <h2 id="t-qr">Dashboard en tu celular</h2>
+        <p>Escanea el código para ver los datos del sistema en vivo desde tu teléfono.</p>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="t-poster">
+    <h2 id="t-poster">Póster digital</h2>
+    <div class="poster">
+      <button type="button" id="openPoster" aria-label="Ver el póster en grande">
+        <img src="poster.jpg" alt="Póster académico de Eco-Tracker IoT con resumen, introducción, metodología, lógica de control, resultados y conclusiones" loading="lazy">
+      </button>
+      <span class="tag"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4M11 8v6M8 11h6"/></svg>Toca para ampliar</span>
+    </div>
+    <p class="hint">Ábrelo en pantalla completa y usa “Acercar” para leer cada sección.</p>
+  </section>
+
+  <section aria-labelledby="t-photos">
+    <h2 id="t-photos">Galería</h2>
+    <div class="gallery" id="gallery"></div>
+  </section>
+
+  <section aria-labelledby="t-team">
+    <div class="team">
+      <h2 id="t-team">Equipo 4</h2>
+      <p class="sub">Escríbenos o conéctate con nosotros</p>
+      <div id="members"></div>
+    </div>
+  </section>
+</main>
+
+<footer>Profesores: <b>María de los Ángeles Constantino González</b> y <b>Enrique González Guerrero</b><br>Expo Ingenierías · Tec de Monterrey</footer>
+
+<div class="lb" id="lb" role="dialog" aria-modal="true" aria-label="Póster en grande">
+  <div class="bar"><span>Póster · Eco-Tracker IoT</span><div><button type="button" id="zoom">Acercar</button><button type="button" id="close" aria-label="Cerrar">✕</button></div></div>
+  <div class="stage"><img src="poster.jpg" alt="Póster de Eco-Tracker IoT ampliado"></div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+  const team = [
+    {n:"Aarón Alejandro Escobar Villanueva", m:"A01199520", li:"https://www.linkedin.com/in/aaronescobar51/"},
+    {n:"Sergio Charles Leal", m:"A01199704", li:""},
+    {n:"Catalina Maiz Carrillo", m:"A01724333", li:"https://www.linkedin.com/in/catalina-maiz-0301b0338"},
+    {n:"Augusto Valentín Ravelo", m:"A00843659", li:"https://www.linkedin.com/in/augusto-valentin-ravelo/"},
+    {n:"Sol Vaccarezza Cano", m:"A00843852", li:"https://www.linkedin.com/in/solvaccarezza"}
+  ];
+  const colors = ["#014763","#71a58d","#81a969","#33443c","#c98f00"];
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const ini = n => n.split(" ").filter(w => w.length > 2).slice(0,2).map(w => w[0]).join("");
+  const liIco = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M4.98 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM3 9.5h4V21H3zM9.5 9.5h3.8v1.6h.06c.53-1 1.83-2.06 3.77-2.06 4.03 0 4.77 2.65 4.77 6.1V21h-4v-5.1c0-1.22-.02-2.78-1.7-2.78-1.7 0-1.96 1.33-1.96 2.7V21h-4z"/></svg>';
+  const cpIco = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/></svg>';
+  const mlIco = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>';
+
+  document.getElementById("members").innerHTML = team.map((p, i) => {
+    const mail = p.m.toLowerCase() + "@tec.mx";
+    return `<div class="member">
+      <span class="av" style="background:${colors[i]}">${esc(ini(p.n))}</span>
+      <div class="name">${esc(p.n)}<span>${esc(p.m)}</span></div>
+      <div>
+        <div class="mail">${esc(mail)}</div>
+        <div class="acts">
+          <a href="mailto:${esc(mail)}">${mlIco}Correo</a>
+          <button type="button" data-copy="${esc(mail)}">${cpIco}Copiar correo</button>
+          ${p.li ? `<a class="li" href="${esc(p.li)}" target="_blank" rel="noopener">${liIco}LinkedIn</a>` : ""}
+        </div>
+      </div>
+    </div>`;
+  }).join("");
+
+  const photoIco = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-8 8"/></svg>';
+  document.getElementById("gallery").innerHTML = [1,2,3].map(i =>
+    `<div class="slot">${'<div>' + photoIco + 'Foto ' + i + '</div>'}</div>`).join("");
+
+  const toast = document.getElementById("toast");
+  let tt;
+  const say = msg => { toast.textContent = msg; toast.classList.add("show"); clearTimeout(tt); tt = setTimeout(() => toast.classList.remove("show"), 1800); };
+
+  document.addEventListener("click", async e => {
+    const b = e.target.closest("[data-copy]");
+    if (!b) return;
+    try { await navigator.clipboard.writeText(b.dataset.copy); say("Correo copiado: " + b.dataset.copy); }
+    catch { say(b.dataset.copy); }
+  });
+
+
+  const lb = document.getElementById("lb"), zoom = document.getElementById("zoom"), openBtn = document.getElementById("openPoster");
+  const close = () => { lb.classList.remove("open", "z"); zoom.textContent = "Acercar"; document.body.style.overflow = ""; openBtn.focus(); };
+  openBtn.addEventListener("click", () => { lb.classList.add("open"); document.body.style.overflow = "hidden"; zoom.focus(); });
+  document.getElementById("close").addEventListener("click", close);
+  zoom.addEventListener("click", () => { const z = lb.classList.toggle("z"); zoom.textContent = z ? "Alejar" : "Acercar"; });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && lb.classList.contains("open")) close(); });
+}
+</script>
+</body>
+</html>
