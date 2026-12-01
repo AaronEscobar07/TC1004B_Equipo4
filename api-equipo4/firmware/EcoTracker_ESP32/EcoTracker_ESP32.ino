@@ -24,9 +24,7 @@
 #include <ArduinoJson.h>
 
 // ---------------------- 1. Configuración (EDITAR) ----------------------
-const char* WIFI_SSID = "IZZI-1473";
-const char* WIFI_PASS = "3HyXeji3";
-const char* API_BASE  = "http://192.168.1.36:3000/api";   // IP de la laptop que corre la API // ipconfig getifaddr en0
+#include "secretos.h"   // WIFI_SSID, WIFI_PASS y API_BASE (ver secretos.example.h)
 
 // Calibración del seguidor (valores de EcoTracker_Calibracion.ino, probados en la maqueta)
 const int SENTIDO_H = -1;  // ambos sentidos invertidos según la respuesta observada

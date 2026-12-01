@@ -12,13 +12,13 @@ Un solo servidor (Node.js + Express 5 + **PostgreSQL**) para los 5 NodeMCU. Usa 
 | `routers/nodo1.js` … `nodo5.js` | Solo lo propio de cada nodo (ver la tabla de endpoints propios) |
 
 ## Cómo correrla
-1. Crear la base `eco_tracker_iot` y, conectado a ella, correr `ScriptCreacionBaseDatos_iot_Equipo4_PostgreSQL.sql` y luego `datos_prueba_TODOS_Equipo4_PostgreSQL.sql`.
+1. Crear la base `eco_tracker_iot` y, conectado a ella, correr los scripts de `../base-de-datos/`: `ScriptCreacionBaseDatos_iot_Equipo4_PostgreSQL.sql`, `datos_prueba_TODOS_Equipo4_PostgreSQL.sql` y `migracion_integracion_Equipo4.sql`.
 2. En esta carpeta: `npm install`
 3. Copiar `.env.example` como `.env` y llenar los datos:
    - **Local:** `DB_HOST=localhost`, `DB_PORT=5432`, tu usuario y contraseña de PostgreSQL.
    - **Aiven:** host, puerto, `avnadmin` y la contraseña de la consola de Aiven, y `DB_SSL_CA=ca.pem` (el certificado de Aiven en esta carpeta).
 4. `npm start` → `API escuchando en http://localhost:3000/api` y `Conectado a PostgreSQL`.
-5. En cada `.ino`, `API_BASE = "http://IP_DE_LA_COMPU:3000/api"` (Mac: `ipconfig getifaddr en0`).
+5. En `../firmware/`, en el `secretos.h` de cada placa: `API_BASE = "http://IP_DE_LA_COMPU:3000/api"` (Mac: `ipconfig getifaddr en0`).
 
 ## Endpoints comunes
 | Método | Ruta | Uso |

@@ -18,9 +18,7 @@
 #include <math.h>
 
 // ---------------------- 1. Configuración (EDITAR) ----------------------
-const char* WIFI_SSID = "IZZI-1473";
-const char* WIFI_PASS = "3HyXeji3";
-const char* API_BASE  = "http://192.168.1.36:3000/api";   // IP de la laptop que corre la API // ipconfig getifaddr en0
+#include "secretos.h"   // WIFI_SSID, WIFI_PASS y API_BASE (ver secretos.example.h)
 
 // Tanque: distancia real del HC-SR04 (en la tapa) al fondo, y altura útil del agua
 const float DIST_SENSOR_FONDO_CM = 10.0f;   // medir en la maqueta
