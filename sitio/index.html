@@ -66,7 +66,7 @@ h2{font-size:22px;line-height:1.15;margin:0 0 14px;font-weight:700}
 .gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .slot{aspect-ratio:4/5;border-radius:16px;border:2px dashed rgba(169,200,150,.55);background:linear-gradient(180deg,rgba(208,236,250,.08),rgba(129,169,105,.12));display:grid;place-items:center;text-align:center;color:var(--sage-soft);font-size:13px;padding:8px}
 .slot svg{width:30px;height:30px;display:block;margin:0 auto 6px;opacity:.8}
-.slot img{width:100%;height:100%;object-fit:cover;border-radius:14px}
+.slot img{width:100%;height:100%;object-fit:contain;border-radius:14px}
 .team{background:var(--white);color:var(--ink);border-radius:22px;padding:22px 18px 10px}
 .team h2{color:var(--forest)}
 .team .sub{margin:-6px 0 12px;font-size:14px;color:#5b6a62}
@@ -153,7 +153,7 @@ footer b{color:var(--white);font-weight:500}
     <h2 id="t-poster">Póster digital</h2>
     <div class="poster">
       <button type="button" id="openPoster" aria-label="Ver el póster en grande">
-        <img src="poster.jpg" alt="Póster académico de Eco-Tracker IoT con resumen, introducción, metodología, lógica de control, resultados y conclusiones" loading="lazy">
+        <img src="poster.png" alt="Póster académico de Eco-Tracker IoT con resumen, introducción, metodología, lógica de control, resultados y conclusiones" loading="lazy">
       </button>
       <span class="tag"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4M11 8v6M8 11h6"/></svg>Toca para ampliar</span>
     </div>
@@ -215,8 +215,13 @@ footer b{color:var(--white);font-weight:500}
   }).join("");
 
   const photoIco = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-8 8"/></svg>';
-  document.getElementById("gallery").innerHTML = [1,2,3].map(i =>
-    `<div class="slot">${'<div>' + photoIco + 'Foto ' + i + '</div>'}</div>`).join("");
+  const fotos = [
+    ["foto_1.png", "Vista superior de la maqueta de Eco-Tracker IoT: panel con seguidor, ventilador, tanque, panel fijo y selector de modo"],
+    ["foto_2.png", "Maqueta de Eco-Tracker IoT en perspectiva: casa con panel seguidor, ventilador, tanque de agua y panel fijo"],
+    ["foto_3.png", "Maqueta de Eco-Tracker IoT vista de frente con el selector de modo encendido"]
+  ];
+  document.getElementById("gallery").innerHTML = fotos.map(([src, alt]) =>
+    `<div class="slot"><img src="${src}" alt="${alt}" loading="lazy"></div>`).join("");
 
   const toast = document.getElementById("toast");
   let tt;

@@ -24,7 +24,9 @@
 #include <ArduinoJson.h>
 
 // ---------------------- 1. Configuración (EDITAR) ----------------------
-#include "secretos.h"   // WIFI_SSID, WIFI_PASS y API_BASE (ver secretos.example.h)
+const char* WIFI_SSID = "EcoTracker";
+const char* WIFI_PASS = "12345678";
+const char* API_BASE  = "http://172.20.10.5:3000/api";
 
 // Calibración del seguidor (valores de EcoTracker_Calibracion.ino, probados en la maqueta)
 const int SENTIDO_H = -1;  // ambos sentidos invertidos según la respuesta observada

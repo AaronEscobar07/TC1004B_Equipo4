@@ -18,7 +18,9 @@
 #include <math.h>
 
 // ---------------------- 1. Configuración (EDITAR) ----------------------
-#include "secretos.h"   // WIFI_SSID, WIFI_PASS y API_BASE (ver secretos.example.h)
+const char* WIFI_SSID = "EcoTracker";
+const char* WIFI_PASS = "12345678";
+const char* API_BASE  = "http://172.20.10.5:3000/api";   // IP de la laptop en el hotspot: ipconfig getifaddr en0
 
 // Tanque: distancia real del HC-SR04 (en la tapa) al fondo, y altura útil del agua
 const float DIST_SENSOR_FONDO_CM = 10.0f;   // medir en la maqueta
