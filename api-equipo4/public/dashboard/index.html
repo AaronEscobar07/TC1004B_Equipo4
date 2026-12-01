@@ -165,7 +165,7 @@
     <div class="tarjeta" data-nodo="3"><div class="t">Reserva de agua</div><div class="v" id="kAgua">—</div><div class="s" id="kAguaS">N3</div></div>
     <div class="tarjeta" data-nodo="2"><div class="t">Temp. / humedad</div><div class="v" id="kTemp">—</div><div class="s" id="kTempS">N2</div></div>
     <div class="tarjeta" data-nodo="1"><div class="t">Luminosidad</div><div class="v" id="kLuz">—</div><div class="s" id="kLuzS">N1 · ADC</div></div>
-    <div class="tarjeta" data-nodo="5"><div class="t">Potenciómetro</div><div class="v" id="kPot">—</div><div class="s" id="kPotS">N5 · 0–90°</div></div>
+    <div class="tarjeta" data-nodo="5"><div class="t">Potenciómetro</div><div class="v" id="kPot">—</div><div class="s" id="kPotS">N5 · horizontal 0–180°</div></div>
     <div class="tarjeta" data-nodo="5" id="tModo"><div class="t">Modo</div><div class="v" id="kModo">—</div><div class="s">N5 · DIP</div></div>
     <div class="tarjeta" data-nodo="4"><div class="t">PIR movimiento</div><div class="v" id="kPir">—</div><div class="s" id="kPirS">N4</div></div>
   </section>
@@ -207,6 +207,7 @@
       <h2>Controles</h2>
       <div class="controles">
         <button id="cLavar" title="Crea una orden de lavado para la bomba (N3)">Solicitar lavado (bomba)</button>
+        <button id="cVent" title="Enciende el ventilador 15 s sin importar la temperatura (demostración)">Encender ventilador (demostración 15 s)</button>
         <button id="cServo" title="Pone el modo EMERGENCIA: el servo de inclinación va a 0° (panel vertical)">Mover servo: 0° (panel vertical)</button>
         <select id="cLed" title="Cambia el modo de operación; el LED muestra su color">
           <option value="">Cambiar color LED ▾</option>
@@ -234,7 +235,7 @@ const API = '/api';
 const REFRESCO_MS = 3000;
 const SIN_LECTURA_S = 60;        // un sensor sin lecturas por más de esto = falla
 const NODO_SIN_DATOS_S = 30;     // un nodo sin lecturas por más de esto = fuera de línea
-const POT_MAX = 205;             // lectura máxima del potenciómetro (divisor) -> 90°
+const POT_MAX = 205;             // lectura máxima del potenciómetro (divisor) -> 180° del servo horizontal
 const MODOS = {
   AUTOMATICO:    { corto: 'AUTO',   led: 'verde', nombre: 'Verde' },
   MANUAL:        { corto: 'MANUAL', led: 'azul',  nombre: 'Azul' },
@@ -409,8 +410,8 @@ function pintar(d) {
   $('kLuz').textContent = ldr.length ? Math.round(ldr.reduce((s, l) => s + l.valor, 0) / ldr.length) : '—';
   $('kLuzS').textContent = `N1 · ADC · ${ldr.length} LDR`;
   const pot = ult['52:potenciometro'];
-  $('kPot').textContent = pot ? `${Math.round(Math.min(Math.max(pot.valor, 0), POT_MAX) * 90 / POT_MAX)}°` : '—';
-  $('kPotS').textContent = pot ? `N5 · 0–90° (lectura ${Math.round(pot.valor)})` : 'N5 · 0–90°';
+  $('kPot').textContent = pot ? `${Math.round(Math.min(Math.max(pot.valor, 0), POT_MAX) * 180 / POT_MAX)}°` : '—';
+  $('kPotS').textContent = pot ? `N5 · horizontal (lectura ${Math.round(pot.valor)})` : 'N5 · horizontal 0–180°';
   $('kModo').textContent = MODOS[d.modo]?.corto ?? d.modo;
   $('tModo').className = `tarjeta modo-${d.modo}`;
   const pir = ult['41:presencia'];
@@ -493,6 +494,8 @@ async function enviar(metodo, ruta, cuerpo, mensaje) {
 }
 $('cLavar').onclick = () => enviar('POST', '/solicitudes', { origen: 'DASHBOARD', idUsuario: 1 },
   j => `Orden de lavado ${j.idSolicitud} enviada (en emergencia o mantenimiento la API la rechaza)`);
+$('cVent').onclick = () => enviar('POST', '/nodo2/ventilador/demostracion', { segundos: 15 },
+  () => 'Ventilador encendido 15 s (la ESP32 lo recibe en unos 3 s)');
 $('cServo').onclick = () => enviar('PUT', '/modo', { modo: 'EMERGENCIA', idNodo: 5 },
   () => 'Modo emergencia: el servo de inclinación va a 0° (para salir, elige otro modo)');
 $('cLed').onchange = ev => {

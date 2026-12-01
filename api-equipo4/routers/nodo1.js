@@ -8,6 +8,8 @@
 const express = require('express');
 const { marcarEnLinea, leerUmbrales, leerModo, pool } = require('../RestApi-Equipo4-db');
 
+const nodo2 = require('./nodo2');   // demostración del ventilador (la ESP32 la recibe aquí)
+
 const router = express.Router();
 const ID_NODO = 1;
 
@@ -24,7 +26,8 @@ router.get('/nodo1/configuracion', async (req, res) => {
     ldrDiferencia: u.LDR_DIFERENCIA,   // diferencia mínima entre LDR para mover el servo
     pasoServo: u.PASO_SERVO,           // grados por ajuste
     modo,
-    panelPlano: modo === 'EMERGENCIA'
+    panelPlano: modo === 'EMERGENCIA',
+    ventiladorDemoS: nodo2.demoRestanteS()   // > 0: encender el ventilador esos segundos
   });
 });
 

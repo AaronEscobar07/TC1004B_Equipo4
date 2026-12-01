@@ -2,11 +2,14 @@
 //  EcoTracker_ESP32.ino · Eco-Tracker IoT · TC1004B · Equipo 4
 //  Placa: ESP32 (ESP32 Dev Module) · Monitor Serial 115200
 //  Conexiones: las mismas de Prueba_ESP32_Reles.ino
-//    N1 Seguimiento : LDR D32 D33 D34 D35 · servo horizontal D25 · servo de inclinación D26
-//    N2 Térmico     : voltaje de paneles VP (seguidor) y VN (fijo) · relevador del ventilador D13
+//    N1 Seguimiento : LDR D34 (sup izq) D32 (sup der) D35 (inf izq) D33 (inf der)
+//                     servo horizontal D25 · servo de inclinación D26
+//                     (lógica de seguimiento de EcoTracker_Calibracion.ino, probada en la maqueta)
+//    N2 Térmico     : voltaje de paneles VN (seguidor / móvil) y VP (fijo), conectados directo
+//                     · relevador del ventilador D13
 //                     (la temperatura la mide el NodeMCU; aquí se lee de la base de datos)
 //    N3 Limpieza    : relevador de la bomba D14 (el nivel lo mide el NodeMCU; aquí se lee de la BD)
-//    N4 Seguridad   : PIR D27 -> modo EMERGENCIA: panel a 0° (vertical) y bomba apagada
+//    N4 Seguridad   : PIR D27 -> modo EMERGENCIA: inclinación a 0° y bomba apagada
 //    N5 Gateway     : DIP D18 (ON = automático, OFF = manual) · DIP D19 (ON = mantenimiento)
 //                     LED RGB D21 rojo, D22 verde, D23 azul (cátodo común)
 //  Modo: la ESP32 sigue el modo vigente en la API (lo cambian el DIP y el dashboard).
@@ -23,21 +26,25 @@
 // ---------------------- 1. Configuración (EDITAR) ----------------------
 const char* WIFI_SSID = "IZZI-1473";
 const char* WIFI_PASS = "3HyXeji3";
-const char* API_BASE  = "http://192.168.100.237:3000/api";   // IP de la laptop que corre la API
+const char* API_BASE  = "http://192.168.1.36:3000/api";   // IP de la laptop que corre la API // ipconfig getifaddr en0
 
-// Calibración del seguidor (cambiar a -1 si un servo gira hacia el lado con menos luz)
-const int SENTIDO_H = 1;   // +1: si la derecha tiene más luz, aumenta el ángulo horizontal
-const int SENTIDO_V = 1;   // +1: si arriba hay más luz, aumenta la inclinación
+// Calibración del seguidor (valores de EcoTracker_Calibracion.ino, probados en la maqueta)
+const int SENTIDO_H = -1;  // ambos sentidos invertidos según la respuesta observada
+const int SENTIDO_V = -1;
 
-// Límites de los servos en grados (0° de inclinación = panel vertical)
-const int HORIZONTAL_MIN = 45, HORIZONTAL_MAX = 135, HORIZONTAL_INICIAL = 90;
-const int INCLINACION_MIN = 0, INCLINACION_MAX = 90, INCLINACION_INICIAL = 45;
+// Límites de los servos en grados de orden (al arrancar va directo a 90 / 57: puede dar un salto)
+const int HORIZONTAL_MIN = 0, HORIZONTAL_MAX = 180, HORIZONTAL_INICIAL = 90;
+const int INCLINACION_MIN = 0, INCLINACION_MAX = 115, INCLINACION_INICIAL = 57;
 const int INCLINACION_EMERGENCIA = 0;
 
+// Obstáculo de la maqueta: con H entre 100° y 150° la inclinación debe estar en 75°.
+// El horizontal no cruza esa zona hasta que la inclinación llegó a 75° y pasaron 50 ms.
+const int OBSTACULO_H_MIN = 100, OBSTACULO_H_MAX = 150, V_PASO_OBSTACULO = 75;
+
 // ---------------------- 2. Pines ----------------------
-const uint8_t PINES_LDR[4] = {32, 33, 34, 35};   // sup izq, sup der, inf izq, inf der
-const uint8_t PIN_PANEL_SEGUIDOR = 36;           // VP
-const uint8_t PIN_PANEL_FIJO = 39;               // VN
+const uint8_t PINES_LDR[4] = {34, 32, 35, 33};   // sup izq, sup der, inf izq, inf der (no cambiar cables)
+const uint8_t PIN_PANEL_SEGUIDOR = 39;           // VN · panel móvil
+const uint8_t PIN_PANEL_FIJO = 36;               // VP
 const uint8_t PIN_SERVO_H = 25, PIN_SERVO_V = 26;
 const uint8_t PIN_PIR = 27;
 const uint8_t PIN_DIP_AUTOMATICO = 18;           // entre pin y GND · ON = LOW
@@ -56,11 +63,15 @@ const int VAR_LUZ_LDR = 5, VAR_VOLTAJE = 6;
 const int ACCION_PULSO_BOMBA = 1, ACCION_VENTILADOR = 2, ACCION_POSICION_SERVO = 3;
 
 // ---------------------- 4. Tiempos y constantes ----------------------
-const float FACTOR_DIVISOR_PANEL = 2.0f;                 // dos resistencias iguales de 330 Ω
+const float FACTOR_DIVISOR_PANEL = 1.0f;                 // paneles directos al pin (sin divisor); con divisor 2x330 Ω: 2.0
 const int   POT_MAX_LECTURA = 205;                       // A0 del NodeMCU con su divisor (≈ 0.66 V)
 const unsigned long CALENTAMIENTO_PIR_MS   = 60000;
-const unsigned long PASO_SERVO_MS          = 30;         // 1° cada 30 ms (igual que la prueba)
-const unsigned long SEGUIMIENTO_MS         = 200;
+const unsigned long PASO_SERVO_MS          = 10;         // 1° cada 10 ms = 100°/s
+const unsigned long ESPERA_PASO_MS         = 50;         // pausa con V = 75° antes de cruzar el obstáculo
+const int           LDR_OSCURIDAD          = 30;         // promedio menor: no hay luz suficiente para seguir
+const uint8_t       LECTURAS_PARA_REACTIVAR = 3;         // lecturas seguidas antes de volver a corregir
+const unsigned long REGISTRO_SERIAL_MS     = 2000;       // resumen en el monitor serial
+const unsigned long SEGUIMIENTO_MS         = 100;        // decisión del seguidor cada 100 ms
 const unsigned long LECTURA_SENSOR_MS      = 1700;       // 6 sensores, uno por turno ≈ cada 10 s
 const unsigned long PRESENCIA_MS           = 10000;
 const unsigned long CONFIG_N1_MS           = 3000;      // también trae el modo vigente
@@ -199,6 +210,9 @@ class ServoRampa {
   int posicion() const { return pos_; }
   bool llego() const { return pos_ == objetivo_; }
 
+  // Siguiente posición a la que daría el paso (para revisar el obstáculo antes de moverse)
+  int siguiente() const { return pos_ + (objetivo_ > pos_ ? 1 : (objetivo_ < pos_ ? -1 : 0)); }
+
   void actualizar(unsigned long ahora) {
     if (pos_ == objetivo_ || ahora - ultimoPaso_ < PASO_SERVO_MS) return;
     ultimoPaso_ = ahora;
@@ -226,27 +240,61 @@ class ServoRampa {
 // =====================================================================
 class SeguidorSolar {
  public:
-  int ldrDiferencia = 200;   // umbral 11 (escala 0-4095)
-  int pasoServo = 2;         // umbral 12
+  int ldrDiferencia = 120;   // umbral 11: se detiene con diferencia <= umbral y vuelve a buscar arriba de 2·umbral
+  int pasoServo = 1;         // umbral 12: grados por ajuste
+  int ldr[4] = {0, 0, 0, 0}; // última lectura: sup izq, sup der, inf izq, inf der
 
   void iniciar() {
     for (uint8_t pin : PINES_LDR) { pinMode(pin, INPUT); analogSetPinAttenuation(pin, ADC_11db); }
   }
 
   int leer(int i) const {
+    analogRead(PINES_LDR[i]);   // se descarta la primera conversión tras cambiar de canal
     uint32_t suma = 0;
     for (int k = 0; k < 8; k++) suma += analogRead(PINES_LDR[i]);
     return suma / 8;
   }
 
-  void seguir(ServoRampa& horizontal, ServoRampa& inclinacion) {
-    int si = leer(0), sd = leer(1), ii = leer(2), id = leer(3);
-    int izquierda = (si + ii) / 2, derecha = (sd + id) / 2, arriba = (si + sd) / 2, abajo = (ii + id) / 2;
-    if (abs(derecha - izquierda) > ldrDiferencia)
-      horizontal.objetivo(horizontal.objetivo() + (derecha > izquierda ? SENTIDO_H : -SENTIDO_H) * pasoServo);
-    if (abs(arriba - abajo) > ldrDiferencia)
-      inclinacion.objetivo(inclinacion.objetivo() + (arriba > abajo ? SENTIDO_V : -SENTIDO_V) * pasoServo);
+  void leerTodas() { for (int i = 0; i < 4; i++) ldr[i] = leer(i); }
+
+  void reiniciar() { corrigiendoH_ = corrigiendoV_ = false; cuentaH_ = cuentaV_ = 0; direccionH_ = direccionV_ = 0; }
+
+  // Un paso a la vez y solo con ambos servos quietos (igual que la calibración)
+  void seguir(ServoRampa& h, ServoRampa& v, bool verticalBloqueado) {
+    if (!h.llego() || !v.llego()) return;
+    if ((ldr[0] + ldr[1] + ldr[2] + ldr[3]) / 4 < LDR_OSCURIDAD) { reiniciar(); return; }
+    int dh = (ldr[1] + ldr[3]) / 2 - (ldr[0] + ldr[2]) / 2;   // derecha - izquierda
+    int dv = (ldr[0] + ldr[1]) / 2 - (ldr[2] + ldr[3]) / 2;   // arriba - abajo
+    bool necesitaH = necesita(dh, corrigiendoH_, cuentaH_, direccionH_);
+    bool necesitaV = necesita(dv, corrigiendoV_, cuentaV_, direccionV_);
+    int nh = h.posicion() + (dh > 0 ? 1 : -1) * SENTIDO_H * pasoServo;
+    int nv = v.posicion() + (dv > 0 ? 1 : -1) * SENTIDO_V * pasoServo;
+    bool moverH = necesitaH && nh >= HORIZONTAL_MIN && nh <= HORIZONTAL_MAX;
+    bool moverV = necesitaV && !verticalBloqueado && nv >= INCLINACION_MIN && nv <= INCLINACION_MAX;
+    bool elegirH = moverH && (!moverV || abs(dh) > abs(dv) || (abs(dh) == abs(dv) && preferirH_));
+    if (elegirH) { h.objetivo(nh); preferirH_ = false; }
+    else if (moverV) { v.objetivo(nv); preferirH_ = true; }
   }
+
+  bool corrigiendoH() const { return corrigiendoH_; }
+  bool corrigiendoV() const { return corrigiendoV_; }
+
+ private:
+  // Histéresis: empieza a corregir tras 3 lecturas seguidas arriba de 2·umbral con el mismo signo
+  // y deja de corregir al bajar a umbral o si el error cambia de signo
+  bool necesita(int error, bool& activo, int& cuenta, int& direccion) {
+    const int signo = error > 0 ? 1 : -1;
+    if (activo) {
+      if (abs(error) <= ldrDiferencia || signo != direccion) { activo = false; cuenta = 0; direccion = 0; }
+      return activo;
+    }
+    if (abs(error) <= 2 * ldrDiferencia) { cuenta = 0; direccion = 0; return false; }
+    if (direccion != signo) { direccion = signo; cuenta = 0; }
+    if (++cuenta >= LECTURAS_PARA_REACTIVAR) { activo = true; cuenta = 0; }
+    return activo;
+  }
+  bool corrigiendoH_ = false, corrigiendoV_ = false, preferirH_ = true;
+  int cuentaH_ = 0, cuentaV_ = 0, direccionH_ = 0, direccionV_ = 0;
 };
 
 // =====================================================================
@@ -262,25 +310,35 @@ class Ventilador {
   }
 
   // Histéresis. Si la temperatura ya no llega (NodeMCU sin red), conserva el último estado.
+  // La demostración del dashboard lo enciende unos segundos sin importar la temperatura.
   void actualizar(unsigned long ahora) {
-    if (!temperatura.vigente(ahora, VIGENCIA_TEMPERATURA_MS)) return;
-    bool nuevo = encendido_;
-    if (!encendido_ && temperatura.valor > umbralEncender) nuevo = true;
-    if (encendido_ && temperatura.valor < umbralApagar) nuevo = false;
+    if (temperatura.vigente(ahora, VIGENCIA_TEMPERATURA_MS)) {
+      if (!porTemperatura_ && temperatura.valor > umbralEncender) porTemperatura_ = true;
+      if (porTemperatura_ && temperatura.valor < umbralApagar) porTemperatura_ = false;
+    }
+    bool demo = demoHasta_ != 0 && (long)(demoHasta_ - ahora) > 0;
+    bool nuevo = porTemperatura_ || demo;
     if (nuevo != encendido_) {
       encendido_ = nuevo;
+      demostracion_ = demo || (!nuevo && enDemo_);   // el reporte indica si fue por la demostración
+      enDemo_ = demo;
       Rele::escribir(PIN_RELE_VENTILADOR, encendido_);
       pendiente_ = true;
-      Serial.printf("[N2] %.1f C -> ventilador %s\n", temperatura.valor, encendido_ ? "ENCENDIDO" : "APAGADO");
+      Serial.printf("[N2] %.1f C -> ventilador %s%s\n", temperatura.valor, encendido_ ? "ENCENDIDO" : "APAGADO",
+                    demostracion_ ? " (demostracion)" : "");
     }
   }
+
+  void demostracion(int segundos, unsigned long ahora) { demoHasta_ = ahora + (unsigned long)segundos * 1000UL; }
+  bool porDemostracion() const { return demostracion_; }
 
   bool encendido() const { return encendido_; }
   bool pendiente() const { return pendiente_; }
   void enviado() { pendiente_ = false; }
 
  private:
-  bool encendido_ = false, pendiente_ = false;
+  bool encendido_ = false, pendiente_ = false, porTemperatura_ = false, enDemo_ = false, demostracion_ = false;
+  unsigned long demoHasta_ = 0;
 };
 
 // =====================================================================
@@ -493,6 +551,8 @@ Modo modoServidor = AUTOMATICO;       // modo vigente en la API (DIP o dashboard
 unsigned long configN1Recibida = 0;   // si no se actualiza en 30 s, manda el DIP
 
 int servoHRegistrado = -1, servoVRegistrado = -1;
+bool pasoHorizontalPermitido = true, verticalListo = false, avisoObstaculo = false;
+unsigned long verticalListoDesde = 0, tRegistroSerial = 0;
 unsigned long servoHIntento = 0, servoVIntento = 0;
 
 unsigned long tSeguimiento = 0, tLectura = 0, tPresencia = 0, tDip = 0, tConfigN1 = 0, tConfigN2N4 = 0,
@@ -524,28 +584,78 @@ Modo modoEfectivo(unsigned long ahora) {
 // =====================================================================
 //  Control local de los servos
 // =====================================================================
+bool enZonaObstaculo(int h) { return h >= OBSTACULO_H_MIN && h <= OBSTACULO_H_MAX; }
+bool requierePasoSeguro() { return enZonaObstaculo(servoH.posicion()) || enZonaObstaculo(servoH.siguiente()); }
+
+// Se ejecuta después de fijar los objetivos y antes de dar los pasos: en la zona del obstáculo
+// la inclinación se fuerza a 75° y el horizontal espera a que llegue (igual que la calibración)
+void protegerObstaculo(unsigned long ahora) {
+  if (!requierePasoSeguro()) {
+    pasoHorizontalPermitido = true;
+    verticalListo = false;
+    if (avisoObstaculo) Serial.println("[N1] Fuera de la zona del obstaculo");
+    avisoObstaculo = false;
+    return;
+  }
+  pasoHorizontalPermitido = false;
+  if (!avisoObstaculo) { Serial.println("[N1] Zona del obstaculo: V a 75 antes de mover H"); avisoObstaculo = true; }
+  servoV.objetivo(V_PASO_OBSTACULO);
+  if (servoV.posicion() != V_PASO_OBSTACULO) { verticalListo = false; return; }
+  if (!verticalListo) { verticalListo = true; verticalListoDesde = ahora; }
+  if (ahora - verticalListoDesde >= ESPERA_PASO_MS) pasoHorizontalPermitido = true;
+}
+
 void controlarServos(Modo modo, unsigned long ahora) {
+  if (modo != AUTOMATICO) seguidor.reiniciar();
   switch (modo) {
     case AUTOMATICO:
-      if (ahora - tSeguimiento >= SEGUIMIENTO_MS) { tSeguimiento = ahora; seguidor.seguir(servoH, servoV); }
+      if (ahora - tSeguimiento >= SEGUIMIENTO_MS) {
+        tSeguimiento = ahora;
+        seguidor.leerTodas();
+        seguidor.seguir(servoH, servoV, enZonaObstaculo(servoH.posicion()));
+      }
       break;
-    case MANUAL:   // inclinación con el potenciómetro del NodeMCU; si el dato es viejo, el panel no se mueve
+    case MANUAL:   // servo HORIZONTAL con el potenciómetro del NodeMCU; la inclinación se queda donde está
       if (potenciometro.vigente(ahora, VIGENCIA_POT_MS)) {
         int lectura = constrain((int)lroundf(potenciometro.valor), 0, POT_MAX_LECTURA);
-        servoV.objetivo(map(lectura, 0, POT_MAX_LECTURA, INCLINACION_MIN, INCLINACION_MAX));
+        servoH.objetivo(map(lectura, 0, POT_MAX_LECTURA, HORIZONTAL_MIN, HORIZONTAL_MAX));
       }
+      servoV.objetivo(servoV.posicion());   // (en la zona del obstáculo se va a 75° y luego se queda ahí)
       break;
     case MANTENIMIENTO:
       servoH.objetivo(servoH.posicion());
       servoV.objetivo(servoV.posicion());
       break;
     case EMERGENCIA:
-      servoH.objetivo(servoH.posicion());
+      // Si el horizontal está en la zona del obstáculo, primero sale por el lado más cercano
+      if (enZonaObstaculo(servoH.posicion()))
+        servoH.objetivo(servoH.posicion() - OBSTACULO_H_MIN <= OBSTACULO_H_MAX - servoH.posicion()
+                        ? OBSTACULO_H_MIN - 1 : OBSTACULO_H_MAX + 1);
+      else servoH.objetivo(servoH.posicion());
       servoV.objetivo(INCLINACION_EMERGENCIA);
       break;
   }
-  servoH.actualizar(ahora);
+  protegerObstaculo(ahora);
+  if (pasoHorizontalPermitido) servoH.actualizar(ahora);
   servoV.actualizar(ahora);
+}
+
+// Resumen para las pruebas (monitor serial)
+void mostrarEstado(Modo modo, unsigned long ahora) {
+  if (ahora - tRegistroSerial < REGISTRO_SERIAL_MS) return;
+  tRegistroSerial = ahora;
+  Serial.printf("[%s] LDR SI=%d SD=%d II=%d ID=%d | H %d->%d V %d->%d | panel movil %.2f V fijo %.2f V | WiFi %s\n",
+                NOMBRE_MODO[modo], seguidor.ldr[0], seguidor.ldr[1], seguidor.ldr[2], seguidor.ldr[3],
+                servoH.posicion(), servoH.objetivo(), servoV.posicion(), servoV.objetivo(),
+                voltajePanel(PIN_PANEL_SEGUIDOR), voltajePanel(PIN_PANEL_FIJO),
+                WiFi.status() == WL_CONNECTED ? "OK" : "sin red");
+  if (modo == MANUAL) {
+    if (potenciometro.vigente(ahora, VIGENCIA_POT_MS))
+      Serial.printf("[N5] Potenciometro (de la BD): %.0f -> horizontal %ld\n", potenciometro.valor,
+                    map(constrain((long)lroundf(potenciometro.valor), 0L, (long)POT_MAX_LECTURA), 0L, (long)POT_MAX_LECTURA,
+                        (long)HORIZONTAL_MIN, (long)HORIZONTAL_MAX));
+    else Serial.println("[N5] Sin dato reciente del potenciometro: revisar que el NodeMCU este mandando a la API");
+  }
 }
 
 // =====================================================================
@@ -559,6 +669,8 @@ void leerConfigN1(unsigned long ahora) {
   seguidor.ldrDiferencia = (int)(doc["ldrDiferencia"] | (float)seguidor.ldrDiferencia);
   seguidor.pasoServo     = (int)(doc["pasoServo"] | (float)seguidor.pasoServo);
   modoServidor = modoDesdeTexto(doc["modo"] | "", gateway.modo());
+  int demo = doc["ventiladorDemoS"] | 0;   // botón del dashboard
+  if (demo > 0) ventilador.demostracion(demo, ahora);
   configN1Recibida = ahora;
 }
 
@@ -639,7 +751,8 @@ void tareaDeRed(Modo modo, unsigned long ahora) {
     tVentilador = ahora;
     String cuerpo = "{\"idActuador\":" + String(ID_VENTILADOR) + ",\"idTipoAccion\":" + String(ACCION_VENTILADOR) +
                     ",\"valorOrdenado\":" + String(ventilador.encendido() ? 1 : 0) +
-                    ",\"temperatura\":" + String(ventilador.temperatura.valor, 1) + "}";
+                    ",\"temperatura\":" + String(ventilador.temperatura.valor, 1) +
+                    (ventilador.porDemostracion() ? ",\"demostracion\":true}" : "}");
     if (api.entregado(api.pedir("POST", "/actuaciones", cuerpo))) ventilador.enviado();
     return;
   }
@@ -715,7 +828,10 @@ void setup() {
   seguidor.iniciar();
   seguridad.iniciar();
   gateway.iniciar();
+  // Igual que la calibración: primera orden directa H=90, V=57 (la posición previa no se conoce)
   if (!servoH.iniciar() || !servoV.iniciar()) Serial.println("ERROR al iniciar el PWM de los servos");
+  else Serial.printf("[N1] Servos: primera orden H=%d V=%d\n", HORIZONTAL_INICIAL, INCLINACION_INICIAL);
+  seguidor.leerTodas();
 
   WiFi.mode(WIFI_STA);
   WiFi.setAutoReconnect(true);
@@ -747,5 +863,6 @@ void loop() {
 
   tareaDeRed(modo, ahora);
   revisarWiFi(ahora);
-  delay(2);
+  mostrarEstado(modo, ahora);
+  delay(1);
 }

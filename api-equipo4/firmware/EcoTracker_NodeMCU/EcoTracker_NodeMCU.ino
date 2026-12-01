@@ -20,7 +20,7 @@
 // ---------------------- 1. Configuración (EDITAR) ----------------------
 const char* WIFI_SSID = "IZZI-1473";
 const char* WIFI_PASS = "3HyXeji3";
-const char* API_BASE  = "http://192.168.100.237:3000/api"; 
+const char* API_BASE  = "http://192.168.1.36:3000/api";   // IP de la laptop que corre la API // ipconfig getifaddr en0
 
 // Tanque: distancia real del HC-SR04 (en la tapa) al fondo, y altura útil del agua
 const float DIST_SENSOR_FONDO_CM = 10.0f;   // medir en la maqueta
@@ -43,6 +43,7 @@ const unsigned long POT_LECTURA_MS    = 200;
 const unsigned long POT_ENVIO_MAX_MS  = 10000;   // aunque no cambie: la ESP32 detecta datos viejos
 const unsigned long POT_REINTENTO_MS  = 1000;
 const int           POT_CAMBIO_MINIMO = 5;
+const int           POT_MAX_LECTURA   = 205;     // máximo con el divisor (la ESP32 lo convierte a 0-180° del horizontal)
 const unsigned long REINTENTO_WIFI_MS = 15000;
 const uint16_t      HTTP_TIMEOUT_MS   = 1500;
 
@@ -146,16 +147,19 @@ class SensorNivel {
 };
 
 // =====================================================================
-//  N5 · Potenciómetro (0 a ~205 por el divisor)
+//  N5 · Potenciómetro (0 a ~205 por el divisor) -> la ESP32 mueve el servo horizontal
 // =====================================================================
 class Potenciometro {
  public:
   int valor = 0;
 
+  // Mediana de 9 lecturas (quita picos) y luego un promedio suave con la lectura anterior
   void leer() {
-    uint32_t suma = 0;
-    for (int i = 0; i < 8; i++) { suma += analogRead(PIN_POT); delay(2); }
-    valor = suma / 8;
+    int v[9];
+    for (int i = 0; i < 9; i++) { v[i] = analogRead(PIN_POT); delay(1); }
+    for (int i = 1; i < 9; i++) { int x = v[i], j = i - 1; while (j >= 0 && v[j] > x) { v[j + 1] = v[j]; j--; } v[j + 1] = x; }
+    filtrado_ = filtrado_ < 0 ? v[4] : filtrado_ * 0.7f + v[4] * 0.3f;
+    valor = (int)lroundf(filtrado_);
   }
   bool debeEnviar(unsigned long ahora) const {
     return enviado_ < 0 || abs(valor - enviado_) >= POT_CAMBIO_MINIMO || ahora - ultimoEnvio_ >= POT_ENVIO_MAX_MS;
@@ -164,6 +168,7 @@ class Potenciometro {
 
  private:
   int enviado_ = -1;
+  float filtrado_ = -1;
   unsigned long ultimoEnvio_ = 0;
 };
 
@@ -210,7 +215,9 @@ void loop() {
   }
   if (pot.debeEnviar(ahora) && ahora - tPotIntento >= POT_REINTENTO_MS && api.enLinea()) {
     tPotIntento = ahora;
-    if (api.medicion(ID_POTENCIOMETRO, VAR_POTENCIOMETRO, pot.valor)) pot.marcarEnviado(ahora);
+    bool ok = api.medicion(ID_POTENCIOMETRO, VAR_POTENCIOMETRO, pot.valor);
+    Serial.printf("[N5] Potenciometro %d / %d -> %s\n", pot.valor, POT_MAX_LECTURA, ok ? "enviado" : "NO enviado");
+    if (ok) pot.marcarEnviado(ahora);
   }
 
   // Nivel del tanque (la ESP32 lo usa para decidir y comprobar cada lavado)

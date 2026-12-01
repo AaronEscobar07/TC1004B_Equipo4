@@ -35,6 +35,20 @@ router.get('/nodo2/configuracion', async (req, res) => {
   });
 });
 
+// POST /api/nodo2/ventilador/demostracion   Body: { "segundos": 15 }
+// Enciende el ventilador unos segundos sin importar la temperatura (demostración
+// desde el dashboard). Se guarda en memoria; la ESP32 lo recibe en GET /nodo1/configuracion.
+let demoHasta = 0;
+router.post('/nodo2/ventilador/demostracion', (req, res) => {
+  const segundos = req.body?.segundos ?? 15;
+  if (!Number.isInteger(segundos) || segundos < 1 || segundos > 60) {
+    throw new ErrorApi(C.HTTP.PETICION_INVALIDA, 'segundos debe ser un entero de 1 a 60');
+  }
+  demoHasta = Date.now() + segundos * 1000;
+  res.status(C.HTTP.CREADO).json({ ok: true, segundos });
+});
+router.demoRestanteS = () => Math.max(0, Math.ceil((demoHasta - Date.now()) / 1000));
+
 // GET /api/nodo2/estado → ahora es el genérico /api/nodos/2/estado
 router.get('/nodo2/estado', (req, res) => res.redirect(`${C.API_PREFIX}/nodos/${ID_NODO}/estado`));
 
@@ -43,7 +57,7 @@ router.get('/nodo2/estado', (req, res) => res.redirect(`${C.API_PREFIX}/nodos/${
 // Además de la actuación, actualiza el estado del ventilador y registra el
 // evento TEMP_ALTA / TEMP_NORMAL ligado al DHT11. Otros actuadores siguen al genérico.
 router.post('/actuaciones', async (req, res, next) => {
-  const { idActuador, idTipoAccion, valorOrdenado, temperatura } = req.body ?? {};
+  const { idActuador, idTipoAccion, valorOrdenado, temperatura, demostracion } = req.body ?? {};
   if (idActuador !== ID_ACTUADOR_VENTILADOR) return next();   // no es del Nodo 2
 
   if (idTipoAccion !== TIPO_ACCION_VENTILADOR) {
@@ -60,9 +74,11 @@ router.post('/actuaciones', async (req, res, next) => {
   const u = await leerUmbrales(ID_NODO);
   const t = esNumero(temperatura) ? temperatura.toFixed(1) : '?';
   const tipo = encender ? 'TEMP_ALTA' : 'TEMP_NORMAL';
-  const descripcion = encender
-    ? `Inversor a ${t} °C (> ${u.TEMP_ENCENDER} °C): ventilador encendido`
-    : `Inversor a ${t} °C (< ${u.TEMP_APAGAR} °C): ventilador apagado`;
+  const descripcion = demostracion === true
+    ? `Demostración desde el dashboard (${t} °C): ventilador ${encender ? 'encendido' : 'apagado'}`
+    : encender
+      ? `Inversor a ${t} °C (> ${u.TEMP_ENCENDER} °C): ventilador encendido`
+      : `Inversor a ${t} °C (< ${u.TEMP_APAGAR} °C): ventilador apagado`;
 
   const r = await transaccion(async conn => {
     const { idActuacion } = await guardarActuacion(conn, {

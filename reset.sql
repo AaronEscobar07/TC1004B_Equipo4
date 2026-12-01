@@ -53,3 +53,36 @@ UPDATE periodo_modo
 SET fechaInicio = (now() AT TIME ZONE 'America/Monterrey')::timestamp(0)
 WHERE fechaFin IS NULL
   AND fechaInicio > (now() AT TIME ZONE 'America/Monterrey')::timestamp(0);
+
+
+UPDATE umbral SET valor = 120 WHERE nombre = 'LDR_DIFERENCIA';
+UPDATE umbral SET valor = 1   WHERE nombre = 'PASO_SERVO';
+
+UPDATE umbral SET valor = 5 WHERE nombre = 'TIEMPO_SIN_PRESENCIA';
+
+UPDATE umbral SET valor = 2 WHERE nombre = 'PASO_SERVO';
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+SELECT fechaRecepcion, valorOrdenado FROM actuacion WHERE idActuador = 12 ORDER BY fechaRecepcion DESC LIMIT 1;
