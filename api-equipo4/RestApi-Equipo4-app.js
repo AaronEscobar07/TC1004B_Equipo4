@@ -23,6 +23,15 @@ app.use((req, res, next) => {
   next();
 });
 
+// Versión pública (Render): solo se permite ver el dashboard; nada se modifica
+app.get(`${C.API_PREFIX}/info`, (req, res) => res.json({ ok: true, soloLectura: C.SOLO_LECTURA }));
+if (C.SOLO_LECTURA) {
+  app.use(C.API_PREFIX, (req, res, next) => {
+    if (req.method === 'GET' && req.path.startsWith('/dashboard')) return next();
+    res.status(403).json({ ok: false, error: 'Versión pública de solo lectura' });
+  });
+}
+
 // ---------- 2. Rutas ----------
 // Dashboard (página estática): http://localhost:3000/dashboard
 app.use('/dashboard', express.static(path.join(__dirname, 'public', 'dashboard')));
@@ -68,6 +77,11 @@ const servidor = app.listen(C.PORT, C.HOST, async () => {
     console.log(`Conectado a PostgreSQL → ${C.DB_CONFIG.user}@${C.DB_CONFIG.host}/${C.DB_CONFIG.database}`);
   } catch (e) {
     console.error('ATENCIÓN: no se pudo conectar a PostgreSQL:', e.message);
+  }
+  // Render (plan gratuito) se duerme tras 15 min sin visitas: se visita a sí mismo cada 10 min
+  if (C.SOLO_LECTURA && process.env.RENDER_EXTERNAL_URL) {
+    console.log('Modo SOLO LECTURA (versión pública)');
+    setInterval(() => fetch(`${process.env.RENDER_EXTERNAL_URL}${C.API_PREFIX}/info`).catch(() => {}), 10 * 60 * 1000);
   }
 });
 

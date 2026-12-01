@@ -18,9 +18,9 @@
 #include <math.h>
 
 // ---------------------- 1. Configuración (EDITAR) ----------------------
-const char* WIFI_SSID = "NOMBRE_DE_LA_RED";
-const char* WIFI_PASS = "CONTRASENA_DE_LA_RED";
-const char* API_BASE  = "http://192.168.1.100:3000/api";   // IP de la laptop que corre la API
+const char* WIFI_SSID = "IZZI-1473";
+const char* WIFI_PASS = "3HyXeji3";
+const char* API_BASE  = "http://192.168.100.237:3000/api"; 
 
 // Tanque: distancia real del HC-SR04 (en la tapa) al fondo, y altura útil del agua
 const float DIST_SENSOR_FONDO_CM = 10.0f;   // medir en la maqueta
@@ -223,11 +223,15 @@ void loop() {
   }
 
   // Temperatura y humedad (la ESP32 controla el ventilador con este dato)
-  if (ahora - tDht >= DHT_MS) {
+  static unsigned long esperaDht = DHT_MS;
+  if (ahora - tDht >= esperaDht) {
     tDht = ahora;
     if (termico.leer()) {
+      esperaDht = DHT_MS;      // lectura buena: la siguiente en 5 s
       Serial.printf("[N2] %.1f C · %.0f %% HR\n", termico.temperatura, termico.humedad);
       api.medicion(ID_DHT, VAR_TEMPERATURA, termico.temperatura, VAR_HUMEDAD, termico.humedad);
+    } else {
+      esperaDht = 2100;        // falló (el Wi-Fi interrumpe la lectura): reintenta en 2.1 s
     }
   }
 

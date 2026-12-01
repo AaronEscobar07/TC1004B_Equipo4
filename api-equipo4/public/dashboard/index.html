@@ -4,45 +4,52 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:,">
-<title>Eco-Tracker IoT · Equipo 4</title>
+<link rel="icon" href="logo.png">
+<title>Eco-Tracker IoT</title>
 <!-- Dashboard · Eco-Tracker IoT · TC1004B · Equipo 4
      Lo sirve la API en http://localhost:3000/dashboard
      Cada 3 s pide GET /api/dashboard (la API consulta PostgreSQL en Aiven).
      Controles: POST /api/solicitudes (lavado) y PUT /api/modo (modo / color del LED). -->
 <style>
   :root {
-    --bg: #1b1b1c; --panel: #1f1f20; --card: #2a2a2b; --borde: #3a3a3c;
-    --texto: #f2f2f2; --sec: #a5a5a8;
-    --naranja: #e0703a; --azul: #4a8fe0; --verde: #3fa77a; --gris: #8a8a86; --morado: #8478dc; --rojo: #e05a5a;
-    --crit-bg: #fbeaea; --crit-bd: #d9534f; --crit-tx: #a4282b;
-    --adv-bg: #f8efdc; --adv-bd: #e3a33b; --adv-tx: #8a5a0b;
-    --inf-bg: #e6f0fb; --inf-bd: #3b7dd8; --inf-tx: #1f5aa8;
-    --ok-bg:  #ecf6e3; --ok-bd:  #6aa83a; --ok-tx:  #3f6e1d;
+    /* Colores del logo Eco-Tracker: azul #014764, verde #135E1C, amarillo #FBB611, fondo crema */
+    --bg: #f4eedf; --panel: #fffbf2; --card: #f1e8d3; --borde: #ddd1b5;
+    --texto: #0f2e44; --sec: #5d6a6c;
+    --marca-azul: #014764; --marca-verde: #135E1C; --marca-amarillo: #FBB611;
+    --naranja: #d9661f; --azul: #1b6fa8; --verde: #1f7a2e; --gris: #8a8a80; --morado: #e0a10e; --rojo: #c8423f;
+    --crit-bg: #fbe5e3; --crit-bd: #c8423f; --crit-tx: #8f2220;
+    --adv-bg: #fdf1d4; --adv-bd: #e0a10e; --adv-tx: #7a5206;
+    --inf-bg: #e0ecf4; --inf-bd: #1b6fa8; --inf-tx: #014764;
+    --ok-bg:  #e3f0df; --ok-bd:  #3f8f45; --ok-tx:  #135E1C;
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--texto);
          font: 15px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-  .marco { margin: 18px; padding: 18px; border: 2px dashed #5a5a5c; border-radius: 18px; }
-  .caja { background: var(--panel); border: 1px solid var(--borde); border-radius: 12px; padding: 14px 16px; }
-  h2 { font-size: 19px; font-weight: 600; margin: 18px 0 10px; display: flex; align-items: center; gap: 8px; }
+  .marco { margin: 18px; padding: 18px; border: 1px solid var(--borde); border-top: 6px solid var(--marca-verde); border-radius: 18px; background: #faf5e8; }
+  .caja { background: var(--panel); border: 1px solid var(--borde); border-radius: 12px; padding: 14px 16px; box-shadow: 0 1px 3px rgba(15,46,68,.06); }
+  h2 { font-size: 19px; font-weight: 600; color: var(--marca-azul); margin: 18px 0 10px; display: flex; align-items: center; gap: 8px; }
   .caja h2 { margin-top: 0; }
 
   /* Encabezado */
   header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-  header h1 { font-size: 22px; font-weight: 650; margin: 0 auto 0 0; display: flex; align-items: center; gap: 10px; }
+  .logo { width: 64px; height: 64px; border-radius: 10px; border: 1.5px dashed #c9bc9c; display: flex; align-items: center;
+          justify-content: center; overflow: hidden; flex: none; color: var(--sec); font-size: 12px; }
+  .logo:empty::before { content: 'Logo'; }
+  .logo img { width: 100%; height: 100%; object-fit: contain; }
+  .logo:has(img) { border: 0; }
+  header h1 { font-size: 26px; font-weight: 700; color: var(--marca-azul); margin: 0 auto 0 0; display: flex; align-items: center; gap: 10px; }
   .pill { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--borde); border-radius: 10px;
           padding: 6px 12px; background: transparent; color: var(--texto); font: inherit; font-size: 15px; }
   .pill select, .pill input { background: transparent; color: var(--texto); border: 0; font: inherit; outline: none; }
-  .pill select option { background: #2a2a2b; }
-  .pill input[type=date]::-webkit-calendar-picker-indicator { filter: invert(1); opacity: .7; }
+  .pill select option { background: var(--card); }
   .menu { position: relative; }
-  .menu button { background: #2a2a2b; border: 1px solid var(--borde); color: var(--texto); border-radius: 10px;
+  .menu button { background: var(--card); border: 1px solid var(--borde); color: var(--texto); border-radius: 10px;
                  width: 42px; height: 36px; font-size: 18px; cursor: pointer; }
-  .menu ul { position: absolute; right: 0; top: 42px; background: #2a2a2b; border: 1px solid var(--borde); border-radius: 10px;
+  .menu ul { position: absolute; right: 0; top: 42px; background: var(--card); border: 1px solid var(--borde); border-radius: 10px;
              list-style: none; margin: 0; padding: 6px; min-width: 200px; display: none; z-index: 5; }
   .menu.abierto ul { display: block; }
   .menu li { padding: 8px 10px; border-radius: 6px; cursor: pointer; font-size: 14px; }
-  .menu li:hover { background: #3a3a3c; }
+  .menu li:hover { background: var(--borde); }
   .estado { font-size: 13px; color: var(--sec); margin-top: 6px; }
   .estado b { font-weight: 600; }
 
@@ -52,10 +59,10 @@
   .tarjeta .t { color: var(--sec); font-size: 15px; }
   .tarjeta .v { font-size: 30px; font-weight: 650; line-height: 1.2; font-variant-numeric: tabular-nums; }
   .tarjeta .s { color: var(--sec); font-size: 15px; }
-  .tarjeta.modo-MANTENIMIENTO { background: #3b2a0c; } .tarjeta.modo-MANTENIMIENTO * { color: #f0a63a !important; }
-  .tarjeta.modo-EMERGENCIA   { background: #3d1717; } .tarjeta.modo-EMERGENCIA * { color: #f07474 !important; }
-  .tarjeta.modo-MANUAL       { background: #16283f; } .tarjeta.modo-MANUAL * { color: #78aef0 !important; }
-  .tarjeta.modo-AUTOMATICO   { background: #18301f; } .tarjeta.modo-AUTOMATICO * { color: #7cc98f !important; }
+  .tarjeta.modo-MANTENIMIENTO { background: #fbeccb; } .tarjeta.modo-MANTENIMIENTO * { color: #7a5206 !important; }
+  .tarjeta.modo-EMERGENCIA   { background: #f9dedc; } .tarjeta.modo-EMERGENCIA * { color: #8f2220 !important; }
+  .tarjeta.modo-MANUAL       { background: #dbe8f2; } .tarjeta.modo-MANUAL * { color: #014764 !important; }
+  .tarjeta.modo-AUTOMATICO   { background: #dcefd9; } .tarjeta.modo-AUTOMATICO * { color: #135E1C !important; }
 
   /* Alertas */
   .tit-alertas { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
@@ -72,38 +79,49 @@
   .normal      { background: var(--ok-bg);   border-color: var(--ok-bd);   color: var(--ok-tx); }
 
   /* Gráficas */
-  .graficas { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px 22px; margin-top: 14px; }
-  .graf .t { font-size: 16px; color: #dcdcdc; display: flex; justify-content: space-between; gap: 10px; }
+  .graficas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 22px; margin-top: 14px; }
+  .graf .t { font-size: 16px; color: var(--texto); display: flex; justify-content: space-between; gap: 10px; }
   .graf .ley { white-space: nowrap; }
   .graf .ley span { margin-left: 10px; }
-  .graf.ancha { grid-column: span 2; }
+  .graf.principal { grid-column: 1 / -1; }
   .graf .area { position: relative; }
   .graf svg { width: 100%; height: 130px; display: block; overflow: visible; }
-  .graf.ancha svg, .graf.alta svg { height: 150px; }
+  .graf.principal svg { height: 230px; }
+  .graf.principal .t { font-size: 18px; font-weight: 600; }
   .vacio { fill: var(--sec); font-size: 12px; }
-  .eje { fill: #8d8d90; font-size: 10.5px; }
-  .tip { position: absolute; pointer-events: none; display: none; background: #2f2f31; border: 1px solid var(--borde);
+  .eje { fill: #6f746c; font-size: 10.5px; }
+  .tip { position: absolute; pointer-events: none; display: none; background: #fffbf2; border: 1px solid var(--borde);
          border-radius: 8px; padding: 6px 9px; font-size: 12.5px; white-space: nowrap; z-index: 3;
-         box-shadow: 0 6px 18px rgba(0,0,0,.35); }
+         box-shadow: 0 6px 18px rgba(15,46,68,.18); }
 
   /* Actuadores y controles */
   .abajo { display: grid; grid-template-columns: 2fr 1fr; gap: 18px; margin-top: 18px; }
-  .actuadores { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .actuadores { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
   .act { background: var(--card); border-radius: 10px; padding: 10px 16px; }
-  .act .t { color: #dcdcdc; font-size: 16px; }
+  .act .t { color: var(--texto); font-size: 16px; }
   .act .v { font-size: 18px; font-weight: 650; display: flex; align-items: center; gap: 6px; }
   .act .s { color: var(--sec); font-size: 15px; }
-  .led { width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid #77777a; display: inline-block; }
+  .led { width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid #9aa29a; display: inline-block; }
+  .led.parpadea { animation: parpadeo 1s steps(1) infinite; }
+  @keyframes parpadeo { 50% { opacity: .15; } }
   .controles { display: flex; flex-direction: column; gap: 10px; }
   .controles button, .controles select {
-    width: 100%; background: #1a1a1b; color: var(--texto); border: 1px solid #77777a; border-radius: 10px;
+    width: 100%; background: var(--panel); color: var(--texto); border: 1px solid #9aa29a; border-radius: 10px;
     padding: 8px 12px; font: inherit; font-size: 17px; cursor: pointer; text-align: center; text-align-last: center; }
-  .controles button:hover, .controles select:hover { background: #2a2a2b; }
+  .controles button:hover, .controles select:hover { background: var(--marca-verde); color: #fff; border-color: var(--marca-verde); }
   .controles button:disabled { opacity: .5; cursor: default; }
   .msg { font-size: 13px; color: var(--sec); min-height: 1.2em; }
   .oculto { display: none !important; }
+  .publico { font-size: 13px; font-weight: 600; color: var(--marca-verde); background: #e3f0df;
+             border: 1px solid #b9d8b3; border-radius: 999px; padding: 3px 10px; }
+  .abajo.sin-controles { grid-template-columns: 1fr; }
+  .pie { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--borde); display: flex; flex-wrap: wrap;
+         justify-content: space-between; gap: 6px 24px; color: var(--sec); font-size: 13.5px; }
+  .pie b { color: var(--marca-azul); font-weight: 600; }
   @media (max-width: 1200px) { .tarjetas { grid-template-columns: repeat(3, 1fr); } .alertas { grid-template-columns: repeat(3, 1fr); }
-    .graficas, .abajo { grid-template-columns: 1fr; } .graf.ancha { grid-column: auto; } }
+    .graficas { grid-template-columns: repeat(2, 1fr); } .abajo { grid-template-columns: 1fr; } }
+  @media (max-width: 760px) { .tarjetas, .alertas { grid-template-columns: repeat(2, 1fr); }
+    .graficas, .actuadores { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -111,8 +129,9 @@
   <!-- Encabezado y filtros -->
   <div class="caja">
     <header>
-      <h1><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="11" rx="1.5"/><path d="M3 10.5h18M9 5v11M15 5v11M8 20h8M12 16v4"/></svg>
-        Eco-Tracker IoT · Equipo 4</h1>
+      <!-- Logo: guardar la imagen como logo.png en esta misma carpeta (public/dashboard) -->
+      <div class="logo"><img src="logo.png" alt="Logo Eco-Tracker IoT" onerror="this.remove()"></div>
+      <h1>Eco-Tracker IoT <span class="publico oculto" id="publico">Vista pública · solo lectura</span></h1>
       <label class="pill"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg>
         <select id="fNodo">
           <option value="">Nodo/sensor: Todos</option>
@@ -163,13 +182,13 @@
   <div class="caja" style="margin-top:18px">
     <h2>Gráficas</h2>
     <section class="graficas">
+      <div class="graf principal" data-nodo="2"><div class="t"><span>Luminosidad / voltaje: panel con seguidor vs panel fijo</span>
+        <span class="ley"><span><b style="color:var(--verde)">━</b> Seguidor</span><span><b style="color:var(--gris)">╍</b> Fijo</span></span></div><div class="area" id="gVolt"></div></div>
       <div class="graf" data-nodo="2"><div class="t"><span>Temperatura y humedad</span>
         <span class="ley" style="font-size:13px;color:var(--sec)"><span style="color:var(--naranja)">— °C</span><span style="color:var(--azul)">— % HR</span></span></div><div class="area" id="gTemp"></div></div>
       <div class="graf" data-nodo="3"><div class="t"><span>Nivel de agua (cm)</span></div><div class="area" id="gNivel"></div></div>
       <div class="graf"><div class="t"><span id="tBarras">Cambios en lecturas de sensores</span></div><div class="area" id="gBarras"></div></div>
-      <div class="graf ancha" data-nodo="2"><div class="t"><span>Luminosidad / voltaje: panel con seguidor vs panel fijo</span>
-        <span class="ley"><span><b style="color:var(--verde)">━</b> Seguidor</span><span><b style="color:var(--gris)">╍</b> Fijo</span></span></div><div class="area" id="gVolt"></div></div>
-      <div class="graf alta" data-nodo="4"><div class="t"><span>Lecturas con movimiento (PIR) y % por día</span></div><div class="area" id="gPir"></div></div>
+      <div class="graf" data-nodo="4"><div class="t"><span>Lecturas con movimiento (PIR) y % por día</span></div><div class="area" id="gPir"></div></div>
     </section>
   </div>
 
@@ -180,13 +199,11 @@
       <div class="actuadores">
         <div class="act" data-nodo="3"><div class="t">Bomba de agua · N3</div><div class="v" id="aBomba">—</div><div class="s" id="aBombaS">—</div></div>
         <div class="act" data-nodo="1"><div class="t">Servomotores · N1</div><div class="v" id="aServo">—</div><div class="s" id="aServoS">—</div></div>
-        <div class="act" data-nodo="5"><div class="t">LED RGB · N5</div><div class="v" id="aLed">—</div><div class="s">verde · azul · amarillo · rojo</div></div>
-      </div>
-      <div class="actuadores" style="margin-top:10px">
         <div class="act" data-nodo="2"><div class="t">Ventilador · N2</div><div class="v" id="aVent">—</div><div class="s" id="aVentS">—</div></div>
+        <div class="act" data-nodo="5"><div class="t">LED RGB · N5</div><div class="v" id="aLed">—</div><div class="s">verde · azul · rojo</div></div>
       </div>
     </div>
-    <div class="caja">
+    <div class="caja" id="cajaControles">
       <h2>Controles</h2>
       <div class="controles">
         <button id="cLavar" title="Crea una orden de lavado para la bomba (N3)">Solicitar lavado (bomba)</button>
@@ -195,13 +212,20 @@
           <option value="">Cambiar color LED ▾</option>
           <option value="AUTOMATICO">Verde · Automático</option>
           <option value="MANUAL">Azul · Manual</option>
-          <option value="MANTENIMIENTO">Amarillo · Mantenimiento</option>
+          <option value="MANTENIMIENTO">Azul parpadeando · Mantenimiento</option>
           <option value="EMERGENCIA">Rojo · Emergencia</option>
         </select>
         <div class="msg" id="cMsg"></div>
       </div>
     </div>
   </section>
+
+  <!-- Pie de página -->
+  <footer class="pie">
+    <span><b>TC1004B Implementación de Internet de las Cosas</b> · Grupo 502 · Equipo 4 · Tecnológico de Monterrey, Campus Monterrey</span>
+    <span>Aarón Alejandro Escobar Villanueva · Augusto Valentín Ravelo · Catalina Maiz Carrillo · Sergio Charles Leal · Sol Vaccarezza Cano</span>
+    <span>Profesores: Mª Ángeles Constantino González y Enrique González Guerrero</span>
+  </footer>
 </div>
 
 <script>
@@ -212,11 +236,12 @@ const SIN_LECTURA_S = 60;        // un sensor sin lecturas por más de esto = fa
 const NODO_SIN_DATOS_S = 30;     // un nodo sin lecturas por más de esto = fuera de línea
 const POT_MAX = 205;             // lectura máxima del potenciómetro (divisor) -> 90°
 const MODOS = {
-  AUTOMATICO:    { corto: 'AUTO',   color: '#3fa77a', nombre: 'Verde' },
-  MANUAL:        { corto: 'MANUAL', color: '#4a8fe0', nombre: 'Azul' },
-  MANTENIMIENTO: { corto: 'MANT.',  color: '#e3a33b', nombre: 'Amarillo' },
-  EMERGENCIA:    { corto: 'EMERG.', color: '#e05a5a', nombre: 'Rojo' }
+  AUTOMATICO:    { corto: 'AUTO',   led: 'verde', nombre: 'Verde' },
+  MANUAL:        { corto: 'MANUAL', led: 'azul',  nombre: 'Azul' },
+  MANTENIMIENTO: { corto: 'MANT.',  led: 'azul',  nombre: 'Azul parpadeando', parpadea: true },
+  EMERGENCIA:    { corto: 'EMERG.', led: 'rojo',  nombre: 'Rojo' }
 };
+const COLORES_LED = { verde: '#3fa77a', azul: '#4a8fe0', rojo: '#e05a5a' };   // el LED solo tiene 3 colores
 const NOMBRE_SENSOR = { 11: 'LDR 1', 12: 'LDR 2', 13: 'LDR 3', 14: 'LDR 4', 21: 'DHT11', 22: 'panel seguidor',
                         23: 'panel fijo', 31: 'HC-SR04', 41: 'PIR', 51: 'DIP', 52: 'potenciómetro' };
 const SENSORES_VIVOS = [11, 12, 13, 14, 21, 22, 23, 31, 41, 52];   // los que mandan datos continuamente
@@ -246,7 +271,7 @@ const ICONOS = {
 // ---------------- Gráficas en SVG ----------------
 // Línea: series = [{nombre, color, puntos:[[t,v]], punteada, unidad}], refs = [{v, color}]
 function grafLinea(cont, series, { refs = [], min, max, unidad = '' } = {}) {
-  const W = cont.clientWidth || 420, H = cont.closest('.graf').matches('.ancha,.alta') ? 150 : 130;
+  const W = cont.clientWidth || 420, H = cont.closest('.graf').matches('.principal') ? 230 : 130;
   const m = { l: 34, r: 8, t: 8, b: 18 };
   const pts = series.flatMap(s => s.puntos.map(p => ({ t: aMs(p[0]), v: p[1] })));
   if (!pts.length) { cont.innerHTML = `<svg viewBox="0 0 ${W} ${H}"><text class="vacio" x="${W / 2}" y="${H / 2}" text-anchor="middle">Sin datos en el periodo</text></svg>`; return; }
@@ -265,7 +290,7 @@ function grafLinea(cont, series, { refs = [], min, max, unidad = '' } = {}) {
     const d = se.puntos.map((p, i) => `${i ? 'L' : 'M'}${x(aMs(p[0])).toFixed(1)},${y(p[1]).toFixed(1)}`).join('');
     s += `<path d="${d}" fill="none" stroke="${se.color}" stroke-width="${se.punteada ? 3 : 2.5}" stroke-linejoin="round" stroke-linecap="round" ${se.punteada ? 'stroke-dasharray="7 6"' : ''}/>`;
   }
-  s += `<line class="cruz" y1="${m.t}" y2="${H - m.b}" stroke="#8d8d90" style="display:none"/><rect class="hit" x="${m.l}" y="0" width="${W - m.l - m.r}" height="${H}" fill="transparent"/></svg><div class="tip"></div>`;
+  s += `<line class="cruz" y1="${m.t}" y2="${H - m.b}" stroke="#6f746c" style="display:none"/><rect class="hit" x="${m.l}" y="0" width="${W - m.l - m.r}" height="${H}" fill="transparent"/></svg><div class="tip"></div>`;
   cont.innerHTML = s;
   tooltip(cont, W, ev => {
     const t = t0 + (ev - m.l) / (W - m.l - m.r) * (t1 - t0);
@@ -282,7 +307,7 @@ function grafLinea(cont, series, { refs = [], min, max, unidad = '' } = {}) {
 
 // Barras: datos = [{etiqueta, valor, detalle}]
 function grafBarras(cont, datos, color) {
-  const W = cont.clientWidth || 420, H = cont.closest('.graf').matches('.alta') ? 150 : 130, m = { l: 26, r: 6, t: 8, b: 18 };
+  const W = cont.clientWidth || 420, H = 130, m = { l: 26, r: 6, t: 8, b: 18 };
   if (!datos.length) { cont.innerHTML = `<svg viewBox="0 0 ${W} ${H}"><text class="vacio" x="${W / 2}" y="${H / 2}" text-anchor="middle">Sin datos en el periodo</text></svg>`; return; }
   const max = Math.max(...datos.map(d => d.valor), 1), n = datos.length;
   const ancho = (W - m.l - m.r) / n, barra = Math.min(ancho * 0.62, 42);
@@ -422,7 +447,8 @@ function pintar(d) {
   $('aServo').textContent = `Orden: ${s.inclinacion ?? '—'}°`;
   $('aServoS').textContent = `Horizontal ${s.horizontal ?? '—'}° · última ${s.ultima ? hhmm(s.ultima) : '—'} · hoy: ${s.hoy}`;
   const m = MODOS[d.modo];
-  $('aLed').innerHTML = Object.values(MODOS).map(x => `<span class="led" style="background:${x === m ? x.color : 'transparent'}"></span>`).join('') +
+  $('aLed').innerHTML = Object.entries(COLORES_LED).map(([c, hex]) =>
+    `<span class="led${m?.led === c && m.parpadea ? ' parpadea' : ''}" style="background:${m?.led === c ? hex : 'transparent'}"></span>`).join('') +
                         ` ${esc(m?.nombre ?? '—')}`;
   const v = d.actuadores.ventilador;
   $('aVent').textContent = v ? (v.encendido ? 'ON' : 'OFF') : '—';
@@ -434,7 +460,7 @@ function pintar(d) {
     el.classList.toggle('oculto', !!nodo && n !== '0' && n !== nodo);
   });
 
-  $('estado').innerHTML = `<b style="color:${d.enVivo ? '#7cc98f' : '#e3a33b'}">●</b> ${d.enVivo ? 'En vivo' : 'Vista histórica'} · datos de PostgreSQL (Aiven) ` +
+  $('estado').innerHTML = `<b style="color:${d.enVivo ? '#135E1C' : '#e0a10e'}">●</b> ${d.enVivo ? 'En vivo' : 'Vista histórica'} · datos de PostgreSQL (Aiven) ` +
     `del ${d.desde.slice(0, 16)} al ${d.hasta.slice(0, 16)} · actualizado ${new Date().toTimeString().slice(0, 8)}${pausado ? ' · <b>actualización pausada</b>' : ''}`;
 }
 
@@ -487,6 +513,14 @@ $('menu').querySelectorAll('li').forEach(li => li.onclick = () => {
   $('menu').classList.remove('abierto');
 });
 window.addEventListener('resize', () => ultimo && pintar(ultimo));
+
+// Versión pública (Render): sin controles
+fetch(API + '/info', { cache: 'no-store' }).then(r => r.json()).then(i => {
+  if (!i.soloLectura) return;
+  $('cajaControles').classList.add('oculto');
+  $('cajaControles').parentElement.classList.add('sin-controles');
+  $('publico').classList.remove('oculto');
+}).catch(() => {});
 
 actualizar();
 setInterval(() => { if (!pausado) actualizar(); }, REFRESCO_MS);

@@ -21,9 +21,9 @@
 #include <ArduinoJson.h>
 
 // ---------------------- 1. Configuración (EDITAR) ----------------------
-const char* WIFI_SSID = "NOMBRE_DE_LA_RED";
-const char* WIFI_PASS = "CONTRASENA_DE_LA_RED";
-const char* API_BASE  = "http://192.168.1.100:3000/api";   // IP de la laptop que corre la API
+const char* WIFI_SSID = "IZZI-1473";
+const char* WIFI_PASS = "3HyXeji3";
+const char* API_BASE  = "http://192.168.100.237:3000/api";   // IP de la laptop que corre la API
 
 // Calibración del seguidor (cambiar a -1 si un servo gira hacia el lado con menos luz)
 const int SENTIDO_H = 1;   // +1: si la derecha tiene más luz, aumenta el ángulo horizontal
@@ -44,7 +44,7 @@ const uint8_t PIN_DIP_AUTOMATICO = 18;           // entre pin y GND · ON = LOW
 const uint8_t PIN_DIP_MANTENIMIENTO = 19;
 const uint8_t PIN_LED_R = 21, PIN_LED_G = 22, PIN_LED_B = 23;
 const uint8_t PIN_RELE_VENTILADOR = 13, PIN_RELE_BOMBA = 14;
-const bool RELES_ACTIVOS_EN_LOW = true;
+const bool RELES_ACTIVOS_EN_LOW = true;    // módulos que se activan con LOW (como en la prueba)
 const bool RGB_CATODO_COMUN = true;
 
 // ---------------------- 3. IDs de la base de datos ----------------------
@@ -81,14 +81,23 @@ const uint16_t      HTTP_TIMEOUT_MS        = 1500;
 enum Modo { AUTOMATICO = 0, MANUAL = 1, MANTENIMIENTO = 2, EMERGENCIA = 3 };   // mismo orden que la API
 const char* NOMBRE_MODO[] = {"AUTOMATICO", "MANUAL", "MANTENIMIENTO", "EMERGENCIA"};
 
-Modo modoDesdeTexto(const char* t, Modo porDefecto) {
-  for (int i = 0; i < 4; i++) if (strcmp(t, NOMBRE_MODO[i]) == 0) return static_cast<Modo>(i);
-  return porDefecto;
-}
-
-uint8_t nivelRele(bool encender) {
-  return RELES_ACTIVOS_EN_LOW ? (encender ? LOW : HIGH) : (encender ? HIGH : LOW);
-}
+// Control de un relevador. Los módulos que se activan con LOW y se alimentan con 5 V
+// no se apagan con el HIGH de 3.3 V de la ESP32 (se quedan siempre encendidos).
+// Por eso: ENCENDER = pin como salida en LOW · APAGAR = pin como entrada (sin señal),
+// así el módulo queda con su propio nivel alto y el relevador se suelta.
+// Va como método de una estructura para que los prototipos automáticos del IDE de
+// Arduino no se coloquen antes de las clases.
+struct Rele {
+  static void escribir(uint8_t pin, bool encender) {
+    if (RELES_ACTIVOS_EN_LOW) {
+      if (encender) { digitalWrite(pin, LOW); pinMode(pin, OUTPUT); }
+      else          { pinMode(pin, INPUT); }
+    } else {
+      digitalWrite(pin, encender ? HIGH : LOW);
+      pinMode(pin, OUTPUT);
+    }
+  }
+};
 
 // =====================================================================
 //  Api: peticiones HTTP con tiempo límite
@@ -241,22 +250,15 @@ class SeguidorSolar {
 };
 
 // =====================================================================
-//  N2 · Paneles (voltaje) y ventilador (con la temperatura del NodeMCU)
+//  N2 · Ventilador (con la temperatura del NodeMCU)
 // =====================================================================
-float voltajePanel(uint8_t pin) {
-  uint32_t mv = 0;
-  for (int k = 0; k < 8; k++) mv += analogReadMilliVolts(pin);
-  return (mv / 8.0f) * FACTOR_DIVISOR_PANEL / 1000.0f;
-}
-
 class Ventilador {
  public:
   float umbralEncender = 35.0f, umbralApagar = 32.0f;   // umbrales 21 y 22
   DatoRemoto temperatura;
 
   void iniciar() {
-    digitalWrite(PIN_RELE_VENTILADOR, nivelRele(false));
-    pinMode(PIN_RELE_VENTILADOR, OUTPUT);
+    Rele::escribir(PIN_RELE_VENTILADOR, false);
   }
 
   // Histéresis. Si la temperatura ya no llega (NodeMCU sin red), conserva el último estado.
@@ -267,7 +269,7 @@ class Ventilador {
     if (encendido_ && temperatura.valor < umbralApagar) nuevo = false;
     if (nuevo != encendido_) {
       encendido_ = nuevo;
-      digitalWrite(PIN_RELE_VENTILADOR, nivelRele(encendido_));
+      Rele::escribir(PIN_RELE_VENTILADOR, encendido_);
       pendiente_ = true;
       Serial.printf("[N2] %.1f C -> ventilador %s\n", temperatura.valor, encendido_ ? "ENCENDIDO" : "APAGADO");
     }
@@ -316,7 +318,7 @@ class Seguridad {
 // =====================================================================
 //  N5 · Gateway: DIP y LED RGB
 //    D19 ON -> MANTENIMIENTO · si no, D18 ON -> AUTOMATICO · D18 OFF -> MANUAL
-//    LED: verde automático · azul manual · amarillo mantenimiento · rojo emergencia
+//    LED (3 colores): verde automático · azul manual · azul parpadeando mantenimiento · rojo emergencia
 // =====================================================================
 class Gateway {
  public:
@@ -342,7 +344,8 @@ class Gateway {
   }
 
   void mostrar(Modo m) {
-    bool r = (m == MANTENIMIENTO || m == EMERGENCIA), g = (m == AUTOMATICO || m == MANTENIMIENTO), b = (m == MANUAL);
+    bool parpadeo = (millis() / 500) % 2 == 0;   // mantenimiento: azul que se prende y apaga cada 0.5 s
+    bool r = (m == EMERGENCIA), g = (m == AUTOMATICO), b = (m == MANUAL) || (m == MANTENIMIENTO && parpadeo);
     digitalWrite(PIN_LED_R, RGB_CATODO_COMUN ? r : !r);
     digitalWrite(PIN_LED_G, RGB_CATODO_COMUN ? g : !g);
     digitalWrite(PIN_LED_B, RGB_CATODO_COMUN ? b : !b);
@@ -374,8 +377,7 @@ class Lavado {
   DatoRemoto nivel;
 
   void iniciar() {
-    digitalWrite(PIN_RELE_BOMBA, nivelRele(false));
-    pinMode(PIN_RELE_BOMBA, OUTPUT);
+    Rele::escribir(PIN_RELE_BOMBA, false);
   }
 
   Estado estado() const { return estado_; }
@@ -392,7 +394,7 @@ class Lavado {
                "NIVEL_BAJO", "Lavado rechazado: nivel " + String(nivel.valor, 1) + " cm");
     } else {
       nivelAntes_ = nivel.valor;
-      digitalWrite(PIN_RELE_BOMBA, nivelRele(true));
+      Rele::escribir(PIN_RELE_BOMBA, true);
       inicio_ = ahora;
       estado_ = LAVANDO;
       Serial.printf("[N3] Orden %d: lavando, nivel %.1f cm\n", idSolicitud_, nivelAntes_);
@@ -404,7 +406,7 @@ class Lavado {
     if (estado_ == LAVANDO) {
       bool corte = (modo == EMERGENCIA || modo == MANTENIMIENTO || WiFi.status() != WL_CONNECTED);
       if (corte || ahora - inicio_ >= (unsigned long)(pulsoS * 1000)) {
-        digitalWrite(PIN_RELE_BOMBA, nivelRele(false));
+        Rele::escribir(PIN_RELE_BOMBA, false);
         pulsoPendiente_ = true;
         if (corte) {
           const char* causa = (modo == EMERGENCIA) ? "Emergencia durante el lavado"
@@ -496,6 +498,22 @@ unsigned long servoHIntento = 0, servoVIntento = 0;
 unsigned long tSeguimiento = 0, tLectura = 0, tPresencia = 0, tDip = 0, tConfigN1 = 0, tConfigN2N4 = 0,
               tTemperatura = 0, tPot = 0, tSolicitud = 0, tNivel = 0, tVentilador = 0, tWifi = 0;
 int siguienteSensor = 0;
+
+// ---------------------------------------------------------------------
+//  Funciones (van después de todas las clases para que el IDE de Arduino
+//  pueda generar sus prototipos sin errores)
+// ---------------------------------------------------------------------
+Modo modoDesdeTexto(const char* t, Modo porDefecto) {
+  for (int i = 0; i < 4; i++) if (strcmp(t, NOMBRE_MODO[i]) == 0) return static_cast<Modo>(i);
+  return porDefecto;
+}
+
+// N2: voltaje del panel = Vpin · k
+float voltajePanel(uint8_t pin) {
+  uint32_t mv = 0;
+  for (int k = 0; k < 8; k++) mv += analogReadMilliVolts(pin);
+  return (mv / 8.0f) * FACTOR_DIVISOR_PANEL / 1000.0f;
+}
 
 Modo modoEfectivo(unsigned long ahora) {
   if (seguridad.emergencia(ahora)) return EMERGENCIA;                       // reacción local inmediata

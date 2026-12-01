@@ -12,16 +12,22 @@ const DB_CONFIG = {
   user: process.env.DB_USER,
   password: process.env.DB_PASSWORD,
   database: process.env.DB_NAME || 'eco_tracker_iot',
-  max: 10,                        // conexiones simultáneas del pool
+  max: Number(process.env.DB_POOL_MAX) || 10,   // conexiones simultáneas (en la nube: 3)
   connectionTimeoutMillis: 10000,
   // Zona horaria de la sesión: CURRENT_TIMESTAMP guarda la hora de Monterrey
   // aunque el servidor de Aiven esté en UTC
   options: `-c timezone=${process.env.DB_TZ || 'America/Monterrey'}`,
-  // Aiven (nube) exige SSL con su certificado ca.pem; en localhost no se usa
-  ssl: process.env.DB_SSL_CA
-    ? { ca: fs.readFileSync(path.join(__dirname, process.env.DB_SSL_CA)), rejectUnauthorized: true }
-    : undefined
+  // Aiven exige SSL con su certificado. En la laptop se lee el archivo ca.pem (DB_SSL_CA);
+  // en Render se pega el contenido del certificado en DB_SSL_CA_PEM (ca.pem no va a GitHub)
+  ssl: process.env.DB_SSL_CA_PEM
+    ? { ca: process.env.DB_SSL_CA_PEM.replace(/\\n/g, '\n'), rejectUnauthorized: true }
+    : process.env.DB_SSL_CA
+      ? { ca: fs.readFileSync(path.join(__dirname, process.env.DB_SSL_CA)), rejectUnauthorized: true }
+      : undefined
 };
+
+// Copia pública en Render: solo deja consultar el dashboard (SOLO_LECTURA=true)
+const SOLO_LECTURA = process.env.SOLO_LECTURA === 'true';
 
 // Servidor: 0.0.0.0 = acepta conexiones de la red local (los NodeMCU)
 const HOST = '0.0.0.0';
@@ -70,5 +76,5 @@ const MINUTOS_FUERA_LINEA = 3;
 module.exports = {
   DB_CONFIG, HOST, PORT, API_PREFIX, HTTP, RANGOS_VARIABLE,
   MODOS, ESTADOS_ACTUADOR, ORIGENES_SOLICITUD, ESTADOS_FINALES_SOLICITUD,
-  LIMITE_DEFECTO, LIMITE_MAXIMO, MINUTOS_FUERA_LINEA
+  LIMITE_DEFECTO, LIMITE_MAXIMO, MINUTOS_FUERA_LINEA, SOLO_LECTURA
 };

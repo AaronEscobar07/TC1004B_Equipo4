@@ -2,7 +2,7 @@
 // Con el DIP switch (entrada 51) el usuario elige el modo de operación y el
 // LED RGB (actuador 51) lo muestra. El potenciómetro (entrada 52) se guarda con
 // la ruta genérica POST /api/mediciones (variable 10).
-//   DIP y LED: 0 = AUTOMATICO (verde) · 1 = MANUAL (azul) · 2 = MANTENIMIENTO (amarillo) · 3 = EMERGENCIA (rojo)
+//   DIP y LED: 0 = AUTOMATICO (verde) · 1 = MANUAL (azul) · 2 = MANTENIMIENTO (azul parpadeando) · 3 = EMERGENCIA (rojo)
 const express = require('express');
 const C = require('../RestApi-Equipo4-constants');
 const {
@@ -16,7 +16,7 @@ const ID_ENTRADA_DIP = 51;
 const ID_ACTUADOR_LED = 51;
 const VARIABLE_MODO_DIP = 9;
 const TIPO_ACCION_COLOR_LED = 4;
-const COLORES = ['verde', 'azul', 'amarillo', 'rojo'];   // mismo orden que C.MODOS
+const COLORES = ['verde', 'azul', 'azul parpadeando', 'rojo'];   // mismo orden que C.MODOS (LED de 3 colores)
 
 // GET /api/nodo5/configuracion
 // Modo vigente y su código, para que el LED muestre el modo aunque lo haya
