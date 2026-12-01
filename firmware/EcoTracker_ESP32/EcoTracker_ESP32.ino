@@ -24,9 +24,9 @@
 #include <ArduinoJson.h>
 
 // ---------------------- 1. Configuración (EDITAR) ----------------------
-const char* WIFI_SSID = "EcoTracker";
-const char* WIFI_PASS = "12345678";
-const char* API_BASE  = "http://172.20.10.5:3000/api";
+const char* WIFI_SSID = "Tec-IoT";
+const char* WIFI_PASS = "spotless.magnetic.bridge";
+const char* API_BASE  = "http://10.22.202.8:3000/api";
 
 // Calibración del seguidor (valores de EcoTracker_Calibracion.ino, probados en la maqueta)
 const int SENTIDO_H = -1;  // ambos sentidos invertidos según la respuesta observada
