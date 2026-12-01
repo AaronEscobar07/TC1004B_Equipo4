@@ -37,3 +37,19 @@ SELECT (SELECT COUNT(*) FROM medicion)         AS mediciones,
 INSERT INTO panel (idPanel, descripcion, ubicacion) VALUES
     (2, 'Panel Steren PS-003 3 V 150 mA fijo (referencia)', 'Azotea maqueta');
 SELECT setval(pg_get_serial_sequence('panel', 'idpanel'), (SELECT MAX(idPanel) FROM panel));
+
+
+UPDATE periodo_modo
+SET fechaInicio = (now() AT TIME ZONE 'America/Monterrey')::timestamp(0)
+WHERE fechaFin IS NULL;
+
+
+INSERT INTO periodo_modo (modo, fechaInicio) VALUES ('AUTOMATICO', LOCALTIMESTAMP(0));
+
+INSERT INTO periodo_modo (modo, fechaInicio) VALUES ('AUTOMATICO', (now() AT TIME ZONE 'America/Monterrey')::timestamp(0));
+
+
+UPDATE periodo_modo
+SET fechaInicio = (now() AT TIME ZONE 'America/Monterrey')::timestamp(0)
+WHERE fechaFin IS NULL
+  AND fechaInicio > (now() AT TIME ZONE 'America/Monterrey')::timestamp(0);
