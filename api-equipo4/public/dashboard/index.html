@@ -112,6 +112,17 @@
   .controles button:disabled { opacity: .5; cursor: default; }
   .msg { font-size: 13px; color: var(--sec); min-height: 1.2em; }
   .oculto { display: none !important; }
+  /* Pregunta de la alerta del PIR */
+  .modal { position: fixed; inset: 0; background: rgba(15,46,68,.45); display: flex; align-items: center;
+           justify-content: center; z-index: 20; }
+  .modal-caja { background: var(--panel); border: 2px solid var(--crit-bd); border-radius: 14px; padding: 22px 26px;
+                max-width: 440px; width: calc(100% - 40px); box-shadow: 0 12px 40px rgba(15,46,68,.3); }
+  .modal-t { font-size: 21px; font-weight: 700; color: var(--crit-tx); margin-bottom: 8px; }
+  .modal-caja p { margin: 6px 0; }
+  .modal-botones { display: flex; gap: 10px; margin-top: 16px; }
+  .modal-botones button { flex: 1; padding: 10px; border-radius: 10px; font: inherit; font-weight: 600; cursor: pointer; border: 0; }
+  #pirSi { background: var(--crit-bd); color: #fff; }
+  #pirNo { background: var(--marca-verde); color: #fff; }
   .publico { font-size: 13px; font-weight: 600; color: var(--marca-verde); background: #e3f0df;
              border: 1px solid #b9d8b3; border-radius: 999px; padding: 3px 10px; }
   .abajo.sin-controles { grid-template-columns: 1fr; }
@@ -228,6 +239,18 @@
     <span>Profesores: Mª Ángeles Constantino González y Enrique González Guerrero</span>
   </footer>
 </div>
+
+<!-- Pregunta de la alerta del PIR (solo en la laptop, no en la versión pública) -->
+<div class="modal oculto" id="modalPir"><div class="modal-caja">
+  <div class="modal-t">⚠ Movimiento detectado (PIR)</div>
+  <p>El sistema está en <b>EMERGENCIA</b>: panel a 0° y bomba bloqueada.</p>
+  <p><b>¿Sigue habiendo riesgo?</b></p>
+  <p style="font-size:13px;color:var(--sec)" id="modalPirInfo"></p>
+  <div class="modal-botones">
+    <button id="pirSi">Sí, sigue en alerta</button>
+    <button id="pirNo">No, volver a automático</button>
+  </div>
+</div></div>
 
 <script>
 // ---------------- Configuración ----------------
@@ -477,6 +500,7 @@ async function actualizar() {
     if (!d.ok) throw new Error(d.error || r.status);
     ultimo = d;
     pintar(d);
+    mostrarAlertaPir(d.alertaPir);
   } catch (e) {
     $('estado').innerHTML = `<b style="color:#e05a5a">●</b> Sin conexión con la API: ${esc(e.message)}`;
   }
@@ -517,9 +541,29 @@ $('menu').querySelectorAll('li').forEach(li => li.onclick = () => {
 });
 window.addEventListener('resize', () => ultimo && pintar(ultimo));
 
+// ---------------- Alerta del PIR ----------------
+// Cuando la API lo indica (a los ALERTA_PIR_PREGUNTA s de la emergencia) pregunta si sigue el riesgo
+let soloLectura = false;
+const minutos = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+function mostrarAlertaPir(a) {
+  const m = $('modalPir');
+  if (soloLectura || !a || !a.preguntar) { m.classList.add('oculto'); return; }
+  $('modalPirInfo').textContent = `Elijas lo que elijas, el PIR no podrá activar otra emergencia durante ${minutos(a.bloqueoRestanteS)} min.`;
+  m.classList.remove('oculto');
+}
+function responderPir(sigue) {
+  $('modalPir').classList.add('oculto');
+  enviar('POST', '/nodo4/alerta', { sigue }, j => sigue
+    ? `Sigue en emergencia; se vuelve a preguntar en ${j.siguePreguntaEnS} s`
+    : `Vuelve a automático. El PIR queda bloqueado ${minutos(j.bloqueoRestanteS)} min`);
+}
+$('pirSi').onclick = () => responderPir(true);
+$('pirNo').onclick = () => responderPir(false);
+
 // Versión pública (Render): sin controles
 fetch(API + '/info', { cache: 'no-store' }).then(r => r.json()).then(i => {
   if (!i.soloLectura) return;
+  soloLectura = true;
   $('cajaControles').classList.add('oculto');
   $('cajaControles').parentElement.classList.add('sin-controles');
   $('publico').classList.remove('oculto');

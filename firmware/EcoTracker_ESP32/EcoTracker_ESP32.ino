@@ -5,15 +5,15 @@
 //    N1 Seguimiento : LDR D34 (sup izq) D32 (sup der) D35 (inf izq) D33 (inf der)
 //                     servo horizontal D25 · servo de inclinación D26
 //                     (lógica de seguimiento de EcoTracker_Calibracion.ino, probada en la maqueta)
-//    N2 Térmico     : voltaje de paneles VN (seguidor / móvil) y VP (fijo), conectados directo
+//    N2 Térmico     : voltaje de paneles VP (seguidor / móvil) y VN (fijo), conectados directo
 //                     · relevador del ventilador D13
 //                     (la temperatura la mide el NodeMCU; aquí se lee de la base de datos)
 //    N3 Limpieza    : relevador de la bomba D14 (el nivel lo mide el NodeMCU; aquí se lee de la BD)
-//    N4 Seguridad   : PIR D27 -> modo EMERGENCIA: inclinación a 0° y bomba apagada
-//    N5 Gateway     : DIP D18 (ON = automático, OFF = manual) · DIP D19 (ON = mantenimiento)
+//    N4 Seguridad   : PIR D27 -> la API pone EMERGENCIA (bloqueo de 8 min); el dashboard pregunta si sigue
+//    N5 Gateway     : DIP D18 / D19: OFF-OFF manual · ON-OFF automático · OFF-ON mantenimiento · ON-ON emergencia
 //                     LED RGB D21 rojo, D22 verde, D23 azul (cátodo común)
 //  Modo: la ESP32 sigue el modo vigente en la API (lo cambian el DIP y el dashboard).
-//        El PIR pone EMERGENCIA al instante; sin API por más de 30 s manda el DIP.
+//        La emergencia se elige con el DIP (o el dashboard); sin API por más de 30 s manda el DIP.
 //  Comunicación: HTTP con la API REST (Node.js) -> PostgreSQL en Aiven.
 //  Librería: ArduinoJson (Benoit Blanchon), versión 7.
 // =====================================================================
@@ -24,9 +24,9 @@
 #include <ArduinoJson.h>
 
 // ---------------------- 1. Configuración (EDITAR) ----------------------
-const char* WIFI_SSID = "Tec-IoT";
-const char* WIFI_PASS = "spotless.magnetic.bridge";
-const char* API_BASE  = "http://10.22.202.8:3000/api";
+const char* WIFI_SSID = "IZZI-1473";
+const char* WIFI_PASS = "3HyXeji3";
+const char* API_BASE  = "http://192.168.1.36:3000/api";
 
 // Calibración del seguidor (valores de EcoTracker_Calibracion.ino, probados en la maqueta)
 const int SENTIDO_H = -1;  // ambos sentidos invertidos según la respuesta observada
@@ -43,8 +43,8 @@ const int OBSTACULO_H_MIN = 100, OBSTACULO_H_MAX = 150, V_PASO_OBSTACULO = 75;
 
 // ---------------------- 2. Pines ----------------------
 const uint8_t PINES_LDR[4] = {34, 32, 35, 33};   // sup izq, sup der, inf izq, inf der (no cambiar cables)
-const uint8_t PIN_PANEL_SEGUIDOR = 39;           // VN · panel móvil
-const uint8_t PIN_PANEL_FIJO = 36;               // VP
+const uint8_t PIN_PANEL_SEGUIDOR = 39;           // VP · panel móvil (corregido: estaban invertidos)
+const uint8_t PIN_PANEL_FIJO = 36;               // VN
 const uint8_t PIN_SERVO_H = 25, PIN_SERVO_V = 26;
 const uint8_t PIN_PIR = 27;
 const uint8_t PIN_DIP_AUTOMATICO = 18;           // entre pin y GND · ON = LOW
@@ -57,15 +57,16 @@ const bool RGB_CATODO_COMUN = true;
 // ---------------------- 3. IDs de la base de datos ----------------------
 const int ID_LDR[4] = {11, 12, 13, 14};
 const int ID_PANEL_SEGUIDOR = 22, ID_PANEL_FIJO = 23;
-const int ID_DHT = 21, ID_TANQUE = 31, ID_POTENCIOMETRO = 52;
+const int ID_DHT = 21, ID_TANQUE = 31, ID_POTENCIOMETRO = 52, ID_PIR = 41;
 const int ID_SERVO_H = 11, ID_SERVO_V = 12, ID_VENTILADOR = 21, ID_BOMBA = 31;
-const int VAR_LUZ_LDR = 5, VAR_VOLTAJE = 6;
+const int VAR_LUZ_LDR = 5, VAR_VOLTAJE = 6, VAR_PRESENCIA = 8;
 const int ACCION_PULSO_BOMBA = 1, ACCION_VENTILADOR = 2, ACCION_POSICION_SERVO = 3;
 
 // ---------------------- 4. Tiempos y constantes ----------------------
 const float FACTOR_DIVISOR_PANEL = 1.0f;                 // paneles directos al pin (sin divisor); con divisor 2x330 Ω: 2.0
 const int   POT_MAX_LECTURA = 205;                       // A0 del NodeMCU con su divisor (≈ 0.66 V)
 const unsigned long CALENTAMIENTO_PIR_MS   = 60000;
+const unsigned long PIR_CONFIRMACION_MS    = 1500;       // el PIR debe marcar HIGH 1.5 s seguidos para contar
 const unsigned long PASO_SERVO_MS          = 10;         // 1° cada 10 ms = 100°/s
 const unsigned long ESPERA_PASO_MS         = 50;         // pausa con V = 75° antes de cruzar el obstáculo
 const int           LDR_OSCURIDAD          = 30;         // promedio menor: no hay luz suficiente para seguir
@@ -352,7 +353,11 @@ class Seguridad {
 
   void actualizar(unsigned long ahora) {
     if (ahora < CALENTAMIENTO_PIR_MS) return;
-    bool hay = digitalRead(PIN_PIR) == HIGH;
+    // Menos sensible: solo cuenta si el PIR marca HIGH PIR_CONFIRMACION_MS seguidos (ignora picos)
+    bool crudo = digitalRead(PIN_PIR) == HIGH;
+    if (!crudo) altoDesde_ = 0;
+    else if (altoDesde_ == 0) altoDesde_ = ahora;
+    bool hay = crudo && ahora - altoDesde_ >= PIR_CONFIRMACION_MS;
     if (hay) { ultimoMovimiento_ = ahora; huboMovimiento_ = true; }
     if (hay != movimiento_) {
       movimiento_ = hay;
@@ -370,7 +375,7 @@ class Seguridad {
 
  private:
   bool movimiento_ = false, huboMovimiento_ = false, pendiente_ = false;
-  unsigned long ultimoMovimiento_ = 0;
+  unsigned long ultimoMovimiento_ = 0, altoDesde_ = 0;
 };
 
 // =====================================================================
@@ -414,9 +419,12 @@ class Gateway {
   void enviado() { pendiente_ = false; }
 
  private:
+  // D18 (A) y D19 (M), ON = LOW:  OFF-OFF manual · ON-OFF automático · OFF-ON mantenimiento · ON-ON emergencia
   Modo leer() const {
-    if (digitalRead(PIN_DIP_MANTENIMIENTO) == LOW) return MANTENIMIENTO;
-    return digitalRead(PIN_DIP_AUTOMATICO) == LOW ? AUTOMATICO : MANUAL;
+    bool a = digitalRead(PIN_DIP_AUTOMATICO) == LOW, m = digitalRead(PIN_DIP_MANTENIMIENTO) == LOW;
+    if (a && m) return EMERGENCIA;
+    if (m) return MANTENIMIENTO;
+    return a ? AUTOMATICO : MANUAL;
   }
   Modo modo_ = AUTOMATICO, candidato_ = AUTOMATICO;
   unsigned long desde_ = 0;
@@ -576,7 +584,6 @@ float voltajePanel(uint8_t pin) {
 }
 
 Modo modoEfectivo(unsigned long ahora) {
-  if (seguridad.emergencia(ahora)) return EMERGENCIA;                       // reacción local inmediata
   if (configN1Recibida != 0 && ahora - configN1Recibida <= VIGENCIA_CONFIG_MS) return modoServidor;
   return gateway.modo();                                                    // sin API: manda el DIP
 }
@@ -718,12 +725,16 @@ void tareaDeRed(Modo modo, unsigned long ahora) {
   // Durante el pulso de la bomba no hay peticiones: el pulso dura exactamente PULSO_BOMBA
   if (!api.enLinea() || lavado.estado() == Lavado::LAVANDO) return;
 
-  // 1) Presencia (N4): la API cambia el modo y registra INTRUSION / FIN_EMERGENCIA
+  // 1) Presencia (N4): la API decide la EMERGENCIA (con bloqueo de 8 min) y regresa el modo vigente
   if ((seguridad.pendiente() && ahora - tPresencia >= 1000) ||
       (ahora >= CALENTAMIENTO_PIR_MS && ahora - tPresencia >= PRESENCIA_MS)) {
     tPresencia = ahora;
     String cuerpo = "{\"movimiento\":" + String(seguridad.movimiento() ? 1 : 0) + ",\"tiempoNodoMs\":" + String(ahora) + "}";
-    if (api.entregado(api.pedir("POST", "/nodo4/presencia", cuerpo))) seguridad.enviado();
+    String resp;
+    int codigo = api.pedir("POST", "/nodo4/presencia", cuerpo, &resp);
+    if (api.entregado(codigo)) seguridad.enviado();
+    JsonDocument doc;   // el modo cambia de inmediato, sin esperar la siguiente consulta
+    if (api.ok(codigo) && !deserializeJson(doc, resp)) modoServidor = modoDesdeTexto(doc["modo"] | "", modoServidor);
     return;
   }
   // 2) Modo del DIP (N5): la API registra el cambio y el color del LED
@@ -756,7 +767,17 @@ void tareaDeRed(Modo modo, unsigned long ahora) {
     if (api.entregado(api.pedir("POST", "/actuaciones", cuerpo))) ventilador.enviado();
     return;
   }
-  // 6) Posición de los servos
+  // 6) Lecturas propias: LDR 11-14 y paneles 22 y 23, una por turno.
+  //    Van antes de las consultas para que no se queden sin turno cuando la API responde lento.
+  if (ahora - tLectura >= LECTURA_SENSOR_MS) {
+    tLectura = ahora;
+    if (siguienteSensor < 4) api.medicion(ID_LDR[siguienteSensor], VAR_LUZ_LDR, seguidor.leer(siguienteSensor));
+    else if (siguienteSensor == 4) api.medicion(ID_PANEL_SEGUIDOR, VAR_VOLTAJE, voltajePanel(PIN_PANEL_SEGUIDOR));
+    else api.medicion(ID_PANEL_FIJO, VAR_VOLTAJE, voltajePanel(PIN_PANEL_FIJO));
+    siguienteSensor = (siguienteSensor + 1) % 6;
+    return;
+  }
+  // 6b) Posición de los servos
   if (registrarServo(servoV, ID_SERVO_V, servoVRegistrado, servoVIntento, modo, ahora)) return;
   if (registrarServo(servoH, ID_SERVO_H, servoHRegistrado, servoHIntento, modo, ahora)) return;
   // 7) Potenciómetro (solo en MANUAL)
@@ -796,14 +817,6 @@ void tareaDeRed(Modo modo, unsigned long ahora) {
     tConfigN2N4 = ahora;
     leerConfigN2N4();
     return;
-  }
-  // 12) Lecturas propias: LDR 11-14 y paneles 22 y 23, una por turno
-  if (ahora - tLectura >= LECTURA_SENSOR_MS) {
-    tLectura = ahora;
-    if (siguienteSensor < 4) api.medicion(ID_LDR[siguienteSensor], VAR_LUZ_LDR, seguidor.leer(siguienteSensor));
-    else if (siguienteSensor == 4) api.medicion(ID_PANEL_SEGUIDOR, VAR_VOLTAJE, voltajePanel(PIN_PANEL_SEGUIDOR));
-    else api.medicion(ID_PANEL_FIJO, VAR_VOLTAJE, voltajePanel(PIN_PANEL_FIJO));
-    siguienteSensor = (siguienteSensor + 1) % 6;
   }
 }
 

@@ -1,9 +1,8 @@
 // routers/nodo4.js · Nodo 4 Seguridad
 // El PIR (entrada 41) detecta a una persona en el techo y pone la instalación
 // en modo EMERGENCIA: el Nodo 1 pone el panel plano y el Nodo 3 bloquea la bomba.
-// Integración final: el PIR está en la ESP32, que al detectar movimiento lleva el
-// servo de inclinación (actuador 12) a 0° (panel vertical). La API regresa al
-// modo del DIP switch tras TIEMPO_SIN_PRESENCIA segundos sin movimiento.
+// Integración final: el PIR está en la ESP32. La emergencia por PIR se confirma o se
+// termina desde el dashboard (ver "Alerta del PIR" más abajo).
 // Sergio Charles (A01199704).
 const express = require('express');
 const C = require('../RestApi-Equipo4-constants');
@@ -32,13 +31,35 @@ router.get('/nodo4/configuracion', async (req, res) => {
   });
 });
 
+// ---------- Alerta del PIR (demostración) ----------
+// 1) El PIR detecta movimiento -> EMERGENCIA (evento INTRUSION) y empieza un bloqueo de
+//    BLOQUEO_PIR segundos (umbral 42, 480 = 8 min) en el que el PIR no puede volver a activarla.
+// 2) A los ALERTA_PIR_PREGUNTA segundos (umbral 43, 10 s) el dashboard pregunta "¿sigue en alerta?":
+//      Sí -> sigue en EMERGENCIA y vuelve a preguntar en otros ALERTA_PIR_PREGUNTA segundos
+//      No -> vuelve a AUTOMATICO (evento FIN_EMERGENCIA); el bloqueo de 8 min sigue corriendo
+// El estado vive en la memoria de la API local (la copia pública de Render no lo usa).
+const alerta = { activa: false, preguntarEn: 0, bloqueoHasta: 0 };
+
+async function tiemposAlerta() {
+  const u = await leerUmbrales(ID_NODO);
+  return { preguntaS: Number(u.ALERTA_PIR_PREGUNTA ?? 10), bloqueoS: Number(u.BLOQUEO_PIR ?? 480) };
+}
+
+// Estado para el dashboard (modo = modo vigente)
+router.estadoAlerta = modo => {
+  const ahora = Date.now();
+  if (alerta.activa && modo !== 'EMERGENCIA') alerta.activa = false;   // la cambiaron el DIP o el dashboard
+  return {
+    activa: alerta.activa,
+    preguntar: alerta.activa && ahora >= alerta.preguntarEn,
+    segundosParaPreguntar: alerta.activa ? Math.max(0, Math.ceil((alerta.preguntarEn - ahora) / 1000)) : 0,
+    bloqueoRestanteS: Math.max(0, Math.ceil((alerta.bloqueoHasta - ahora) / 1000))
+  };
+};
+
 // POST /api/nodo4/presencia   Body: { "tiempoNodoMs": 125000, "movimiento": 1 }
-// (también acepta "detectado": true/false). El NodeMCU la manda cuando el PIR
-// cambia y cada 10 s. En una sola transacción guarda la lectura y decide el modo:
-//   movimiento = 1 → EMERGENCIA + evento INTRUSION
-//   movimiento = 0 → modo del DIP + evento FIN_EMERGENCIA, solo si la emergencia la
-//                    inició este nodo y ya pasaron TIEMPO_SIN_PRESENCIA segundos
-//                    (umbral 41) desde el último movimiento
+// La ESP32 la manda cuando el PIR cambia y cada 10 s. Siempre guarda la lectura;
+// solo activa la EMERGENCIA si hay movimiento y el PIR no está bloqueado.
 router.post('/nodo4/presencia', async (req, res) => {
   const { detectado, movimiento, tiempoNodoMs } = req.body ?? {};
   const hay = typeof detectado === 'boolean' ? detectado
@@ -48,43 +69,52 @@ router.post('/nodo4/presencia', async (req, res) => {
   }
   if (!esEntero(tiempoNodoMs)) throw new ErrorApi(C.HTTP.PETICION_INVALIDA, 'tiempoNodoMs debe ser entero');
 
-  const u = await leerUmbrales(ID_NODO);
+  const { preguntaS, bloqueoS } = await tiemposAlerta();
+  const ahora = Date.now();
+  const bloqueado = ahora < alerta.bloqueoHasta;
+
   const r = await transaccion(async conn => {
     const idMedicion = await guardarMedicion(conn, ID_ENTRADA_PIR, VARIABLE_PRESENCIA, hay ? 1 : 0, tiempoNodoMs);
     await marcarEnLinea(conn, ID_NODO);
+    if (!hay || bloqueado) return { idMedicion, cambio: false, bloqueado };
 
-    if (hay) {
-      const cambio = await cambiarModo(conn, 'EMERGENCIA', {
-        idNodo: ID_NODO, idEntrada: ID_ENTRADA_PIR, tipoEvento: 'INTRUSION',
-        descripcion: 'Movimiento detectado en el techo: modo EMERGENCIA'
-      });
-      return { idMedicion, ...cambio };
+    const cambio = await cambiarModo(conn, 'EMERGENCIA', {
+      idNodo: ID_NODO, idEntrada: ID_ENTRADA_PIR, tipoEvento: 'INTRUSION',
+      descripcion: `Movimiento detectado: modo EMERGENCIA (PIR bloqueado ${bloqueoS} s)`
+    });
+    if (cambio.cambio) {
+      alerta.activa = true;
+      alerta.preguntarEn = ahora + preguntaS * 1000;
+      alerta.bloqueoHasta = ahora + bloqueoS * 1000;
     }
-
-    // Sin movimiento: ¿la emergencia vigente es de este nodo y ya pasó el tiempo?
-    const [[ultimo]] = await conn.query(
-      `SELECT tipo FROM evento WHERE tipo IN ('INTRUSION', 'FIN_EMERGENCIA', 'CAMBIO_MODO')
-        ORDER BY idEvento DESC LIMIT 1`
-    );
-    const [[t]] = await conn.query(
-      `SELECT COALESCE(MAX(fechaRecepcion) <= LOCALTIMESTAMP - make_interval(secs => ?), TRUE) AS vencido
-         FROM medicion WHERE idEntrada = ? AND valor = 1`,
-      [u.TIEMPO_SIN_PRESENCIA, ID_ENTRADA_PIR]
-    );
-    if (ultimo?.tipo === 'INTRUSION' && t.vencido) {
-      const [[dip]] = await conn.query(
-        'SELECT valor FROM medicion WHERE idEntrada = ? ORDER BY idMedicion DESC LIMIT 1', [ID_ENTRADA_DIP]
-      );
-      const regreso = C.MODOS[dip?.valor] ?? 'AUTOMATICO';
-      const cambio = await cambiarModo(conn, regreso, {
-        idNodo: ID_NODO, idEntrada: ID_ENTRADA_PIR, tipoEvento: 'FIN_EMERGENCIA',
-        descripcion: `${u.TIEMPO_SIN_PRESENCIA} s sin movimiento: vuelve a modo ${regreso}`
-      });
-      return { idMedicion, ...cambio };
-    }
-    return { idMedicion, cambio: false };
+    return { idMedicion, ...cambio, bloqueado: false };
   });
   res.status(C.HTTP.CREADO).json({ ok: true, ...r, modo: (await leerModo()).modo });
+});
+
+// GET /api/nodo4/alerta
+router.get('/nodo4/alerta', async (req, res) => {
+  res.json({ ok: true, ...router.estadoAlerta((await leerModo()).modo) });
+});
+
+// POST /api/nodo4/alerta   Body: { "sigue": true | false }   (respuesta desde el dashboard)
+router.post('/nodo4/alerta', async (req, res) => {
+  const { sigue } = req.body ?? {};
+  if (typeof sigue !== 'boolean') throw new ErrorApi(C.HTTP.PETICION_INVALIDA, 'sigue debe ser true o false');
+  const { modo } = await leerModo();
+  if (!router.estadoAlerta(modo).activa) throw new ErrorApi(C.HTTP.PETICION_INVALIDA, 'No hay una alerta del PIR activa');
+
+  const { preguntaS } = await tiemposAlerta();
+  if (sigue) {
+    alerta.preguntarEn = Date.now() + preguntaS * 1000;
+    return res.json({ ok: true, modo, siguePreguntaEnS: preguntaS });
+  }
+  await transaccion(conn => cambiarModo(conn, 'AUTOMATICO', {
+    idNodo: ID_NODO, idEntrada: ID_ENTRADA_PIR, tipoEvento: 'FIN_EMERGENCIA',
+    descripcion: 'Confirmado desde el dashboard: sin riesgo, vuelve a AUTOMATICO'
+  }));
+  alerta.activa = false;
+  res.json({ ok: true, modo: 'AUTOMATICO', bloqueoRestanteS: router.estadoAlerta('AUTOMATICO').bloqueoRestanteS });
 });
 
 // POST /api/nodo4/servo   Body: { "angulo": 100 }

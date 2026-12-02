@@ -10,6 +10,7 @@
 const express = require('express');
 const C = require('../RestApi-Equipo4-constants');
 const { pool, ErrorApi, leerUmbrales, leerModo } = require('../RestApi-Equipo4-db');
+const nodo4 = require('./nodo4');   // estado de la alerta del PIR
 
 const router = express.Router();
 
@@ -123,11 +124,13 @@ router.get('/dashboard', async (req, res) => {
   const umbrales = {};
   for (const n of [1, 2, 3, 4]) Object.assign(umbrales, await leerUmbrales(n));
 
+  const modoVigente = (await leerModo()).modo;
   res.json({
     ok: true,
     ahora, desde, hasta, horas,
     enVivo: fecha === null || hasta === ahora,
-    modo: (await leerModo()).modo,
+    modo: modoVigente,
+    alertaPir: nodo4.estadoAlerta(modoVigente),
     umbrales,
     alturaUtilCm: tanque?.alturaUtilCm ?? 7,
     ultimas,
