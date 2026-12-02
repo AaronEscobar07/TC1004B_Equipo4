@@ -6,12 +6,27 @@
 //   POST /api/actuaciones  { "idActuador": 11, "idTipoAccion": 3, "valorOrdenado": 60 }
 //   POST /api/eventos      { "idNodo": 1, "tipo": "SEGUIMIENTO_AJUSTE", "descripcion": "...", "idEntrada": 11 }
 const express = require('express');
-const { marcarEnLinea, leerUmbrales, leerModo, pool } = require('../RestApi-Equipo4-db');
+const { marcarEnLinea, leerUmbrales, leerModo, pool, transaccion, cambiarModo } = require('../RestApi-Equipo4-db');
 
 const nodo2 = require('./nodo2');   // demostración del ventilador (la ESP32 la recibe aquí)
 
 const router = express.Router();
 const ID_NODO = 1;
+
+// Botón "Mover servo: 0°" del dashboard. Cada orden incrementa este número; la ESP32 lo
+// recibe en la configuración y, si cambió, lleva la inclinación a 0° (una sola vez).
+let ordenInclinacionCero = 0;
+
+// POST /api/nodo1/servo-cero   Body: {}
+// Pone el modo MANUAL (sin emergencia: la bomba no se bloquea) y manda la inclinación a 0°.
+// Se queda en MANUAL hasta que se elija otro modo (dashboard o DIP).
+router.post('/nodo1/servo-cero', async (req, res) => {
+  const r = await transaccion(conn => cambiarModo(conn, 'MANUAL', {
+    idNodo: ID_NODO, descripcion: 'Dashboard: inclinación a 0°, modo MANUAL'
+  }));
+  ordenInclinacionCero++;
+  res.status(201).json({ ok: true, modo: 'MANUAL', ordenInclinacionCero, ...r });
+});
 
 // GET /api/nodo1/configuracion
 // El NodeMCU la pide al arrancar y cada cierto tiempo: umbrales (tabla umbral)
@@ -27,7 +42,8 @@ router.get('/nodo1/configuracion', async (req, res) => {
     pasoServo: u.PASO_SERVO,           // grados por ajuste
     modo,
     panelPlano: modo === 'EMERGENCIA',
-    ventiladorDemoS: nodo2.demoRestanteS()   // > 0: encender el ventilador esos segundos
+    ventiladorDemoS: nodo2.demoRestanteS(),   // > 0: encender el ventilador esos segundos
+    ordenInclinacionCero                      // si cambia: inclinación a 0° (botón del dashboard)
   });
 });
 

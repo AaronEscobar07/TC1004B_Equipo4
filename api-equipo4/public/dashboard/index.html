@@ -219,7 +219,7 @@
       <div class="controles">
         <button id="cLavar" title="Crea una orden de lavado para la bomba (N3)">Solicitar lavado (bomba)</button>
         <button id="cVent" title="Enciende el ventilador 15 s sin importar la temperatura (demostración)">Encender ventilador (demostración 15 s)</button>
-        <button id="cServo" title="Pone el modo EMERGENCIA: el servo de inclinación va a 0° (panel vertical)">Mover servo: 0° (panel vertical)</button>
+        <button id="cServo" title="Pasa a modo MANUAL y lleva el servo de inclinación a 0° (no bloquea la bomba)">Mover servo: 0° (pasa a manual)</button>
         <select id="cLed" title="Cambia el modo de operación; el LED muestra su color">
           <option value="">Cambiar color LED ▾</option>
           <option value="AUTOMATICO">Verde · Automático</option>
@@ -520,8 +520,8 @@ $('cLavar').onclick = () => enviar('POST', '/solicitudes', { origen: 'DASHBOARD'
   j => `Orden de lavado ${j.idSolicitud} enviada (en emergencia o mantenimiento la API la rechaza)`);
 $('cVent').onclick = () => enviar('POST', '/nodo2/ventilador/demostracion', { segundos: 15 },
   () => 'Ventilador encendido 15 s (la ESP32 lo recibe en unos 3 s)');
-$('cServo').onclick = () => enviar('PUT', '/modo', { modo: 'EMERGENCIA', idNodo: 5 },
-  () => 'Modo emergencia: el servo de inclinación va a 0° (para salir, elige otro modo)');
+$('cServo').onclick = () => enviar('POST', '/nodo1/servo-cero', {},
+  () => 'Inclinación a 0° en modo MANUAL (para regresar, elige Verde · Automático)');
 $('cLed').onchange = ev => {
   const modo = ev.target.value; ev.target.value = '';
   if (modo) enviar('PUT', '/modo', { modo, idNodo: 5 }, () => `Modo ${modo.toLowerCase()}: LED ${MODOS[modo].nombre.toLowerCase()}`);

@@ -75,7 +75,7 @@ const unsigned long REGISTRO_SERIAL_MS     = 2000;       // resumen en el monito
 const unsigned long SEGUIMIENTO_MS         = 100;        // decisión del seguidor cada 100 ms
 const unsigned long LECTURA_SENSOR_MS      = 1700;       // 6 sensores, uno por turno ≈ cada 10 s
 const unsigned long PRESENCIA_MS           = 10000;
-const unsigned long CONFIG_N1_MS           = 3000;      // también trae el modo vigente
+const unsigned long CONFIG_N1_MS           = 1000;      // también trae el modo vigente (cambios del dashboard en ~1 s)
 const unsigned long CONFIG_N2_N4_MS        = 60000;
 const unsigned long TEMPERATURA_MS         = 5000;
 const unsigned long POT_MS                 = 1000;
@@ -555,7 +555,9 @@ Lavado lavado;
 DatoRemoto potenciometro;
 
 Modo modoAnterior = AUTOMATICO;
-Modo modoServidor = AUTOMATICO;       // modo vigente en la API (DIP o dashboard)
+Modo modoServidor = AUTOMATICO;
+long ordenCeroVista = -1;      // última orden "inclinación a 0°" vista en la API
+int inclinacionManual = -1;    // >= 0: inclinación fija pedida desde el dashboard (solo en MANUAL)       // modo vigente en la API (DIP o dashboard)
 unsigned long configN1Recibida = 0;   // si no se actualiza en 30 s, manda el DIP
 
 int servoHRegistrado = -1, servoVRegistrado = -1;
@@ -614,6 +616,7 @@ void protegerObstaculo(unsigned long ahora) {
 
 void controlarServos(Modo modo, unsigned long ahora) {
   if (modo != AUTOMATICO) seguidor.reiniciar();
+  if (modo != MANUAL) inclinacionManual = -1;   // la orden del dashboard termina al salir de MANUAL
   switch (modo) {
     case AUTOMATICO:
       if (ahora - tSeguimiento >= SEGUIMIENTO_MS) {
@@ -627,7 +630,8 @@ void controlarServos(Modo modo, unsigned long ahora) {
         int lectura = constrain((int)lroundf(potenciometro.valor), 0, POT_MAX_LECTURA);
         servoH.objetivo(map(lectura, 0, POT_MAX_LECTURA, HORIZONTAL_MIN, HORIZONTAL_MAX));
       }
-      servoV.objetivo(servoV.posicion());   // (en la zona del obstáculo se va a 75° y luego se queda ahí)
+      // inclinación: la pedida desde el dashboard o se queda donde está (en la zona del obstáculo, 75°)
+      servoV.objetivo(inclinacionManual >= 0 ? inclinacionManual : servoV.posicion());
       break;
     case MANTENIMIENTO:
       servoH.objetivo(servoH.posicion());
@@ -678,6 +682,11 @@ void leerConfigN1(unsigned long ahora) {
   modoServidor = modoDesdeTexto(doc["modo"] | "", gateway.modo());
   int demo = doc["ventiladorDemoS"] | 0;   // botón del dashboard
   if (demo > 0) ventilador.demostracion(demo, ahora);
+  long orden = doc["ordenInclinacionCero"] | 0L;   // botón "Mover servo: 0°" (al arrancar solo se toma la referencia)
+  if (orden != ordenCeroVista) {
+    if (ordenCeroVista >= 0 && orden > 0) { inclinacionManual = INCLINACION_MIN; Serial.println("[N1] Dashboard: inclinacion a 0 (MANUAL)"); }
+    ordenCeroVista = orden;
+  }
   configN1Recibida = ahora;
 }
 
