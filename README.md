@@ -9,7 +9,8 @@ Alineado a los ODS 7 (energía asequible y no contaminante), 9 (industria, innov
 | | |
 |---|---|
 | Dashboard en vivo (solo lectura) | https://eco-tracker-iot.onrender.com/dashboard |
-| Página del proyecto | `https://SITIO.onrender.com` ← poner la dirección del Static Site |
+| Repositorio | https://github.com/AaronEscobar07/TC1004B_Equipo4 |
+| Página del proyecto | `sitio/index.html` (se abre directo en el navegador) |
 | Video | https://youtu.be/4HDeiYQaMuY |
 
 ## Estructura
@@ -48,16 +49,32 @@ Las dos placas no se comunican directamente: el NodeMCU publica temperatura, niv
 ```
 cd api-equipo4
 npm install
-cp .env.example .env     # llenar los datos de Aiven y poner ca.pem en esta carpeta
+# crear un archivo .env en esta carpeta con: DB_HOST, DB_PORT, DB_USER, DB_PASSWORD,
+# DB_NAME=eco_tracker_iot, DB_SSL_CA=ca.pem, DB_TZ=America/Monterrey y PORT=3000
+# (datos de Aiven) y poner el certificado ca.pem de Aiven en esta carpeta
 npm start                # dashboard en http://localhost:3000/dashboard
 ```
 
 **3. Firmware** (`firmware/`), con el IDE de Arduino:
 1. Librerías: ArduinoJson 7 (Benoit Blanchon), DHT sensor library y Adafruit Unified Sensor.
-2. En cada carpeta, copiar `secretos.example.h` como `secretos.h` y poner la red Wi-Fi y la IP de la laptop que corre la API (`ipconfig getifaddr en0`).
+2. En cada `.ino`, en la sección `1. Configuración (EDITAR)`, cambiar `NOMBRE_WIFI`, `CONTRASENA_WIFI` e `IP_DE_LA_LAPTOP` por la red Wi-Fi y la IP de la laptop que corre la API (`ipconfig getifaddr en0`).
 3. Cargar `EcoTracker_ESP32` en la ESP32 (ESP32 Dev Module) y `EcoTracker_NodeMCU` en el NodeMCU (NodeMCU 1.0). Monitor serial a 115200.
 
-**Archivos que nunca se suben:** `.env`, `ca.pem` y `secretos.h`, porque tienen contraseñas. Ya están en `.gitignore`.
+**Archivos que nunca se suben:** `.env` y `ca.pem`, porque tienen contraseñas. Ya están en `.gitignore`. Los `.ino` se suben con `NOMBRE_WIFI`, `CONTRASENA_WIFI` e `IP_DE_LA_LAPTOP` en lugar de los datos reales.
+
+## Contribución por integrante
+
+Cada subsistema es una clase en el firmware y un router en la API, así que el código de cada integrante está separado por archivo o por clase.
+
+| Integrante | Subsistema | Firmware ESP32 (`EcoTracker_ESP32.ino`) | Firmware NodeMCU (`EcoTracker_NodeMCU.ino`) | API | Datos de prueba |
+|---|---|---|---|---|---|
+| Aarón Alejandro Escobar Villanueva (A01199520) | N1 Seguimiento solar | clases `SeguidorSolar` y `ServoRampa`; `pruebas/EcoTracker_Calibracion` | — | `routers/nodo1.js` | sección N1 de `datos_prueba_TODOS` |
+| Augusto Valentín Ravelo (A00843659) | N2 Térmico | clase `Ventilador` y lectura del voltaje de los paneles | clase `SensorTermico`; `pruebas/Prueba_DHT11_D2` | `routers/nodo2.js` | sección N2 |
+| Sol Vaccarezza Cano (A00843852) | N3 Limpieza | clase `Lavado` | clase `SensorNivel` | `routers/nodo3.js` | sección N3 |
+| Sergio Charles Leal (A01199704) | N4 Seguridad | clase `Seguridad`; `pruebas/Prueba_PIR` | — | `routers/nodo4.js` | sección N4 |
+| Catalina Maiz Carrillo (A01724333) | N5 Gateway | clase `Gateway` (DIP y LED RGB) | clase `Potenciometro` | `routers/nodo5.js` | sección N5 |
+
+**Partes comunes (integración del equipo):** la clase `Api` y el `loop` de cada `.ino`, los archivos `RestApi-Equipo4-app.js`, `-router.js`, `-db.js` y `-constants.js`, el dashboard (`api-equipo4/public/dashboard`), `routers/dashboard.js` y el script de creación de la base de datos.
 
 ## Equipo
 

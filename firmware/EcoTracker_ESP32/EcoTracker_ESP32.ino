@@ -24,9 +24,9 @@
 #include <ArduinoJson.h>
 
 // ---------------------- 1. Configuración (EDITAR) ----------------------
-const char* WIFI_SSID = "IZZI-1473";
-const char* WIFI_PASS = "3HyXeji3";
-const char* API_BASE  = "http://192.168.1.36:3000/api";
+const char* WIFI_SSID = "NOMBRE_WIFI";
+const char* WIFI_PASS = "CONTRASENA_WIFI";
+const char* API_BASE  = "http://IP_DE_LA_LAPTOP:3000/api"; // IP de la laptop en el hotspot: ipconfig getifaddr en0
 
 // Calibración del seguidor (valores de EcoTracker_Calibracion.ino, probados en la maqueta)
 const int SENTIDO_H = -1;  // ambos sentidos invertidos según la respuesta observada
@@ -43,7 +43,7 @@ const int OBSTACULO_H_MIN = 100, OBSTACULO_H_MAX = 150, V_PASO_OBSTACULO = 75;
 
 // ---------------------- 2. Pines ----------------------
 const uint8_t PINES_LDR[4] = {34, 32, 35, 33};   // sup izq, sup der, inf izq, inf der (no cambiar cables)
-const uint8_t PIN_PANEL_SEGUIDOR = 39;           // VP · panel móvil (corregido: estaban invertidos)
+const uint8_t PIN_PANEL_SEGUIDOR = 39;           // VP · panel móvil
 const uint8_t PIN_PANEL_FIJO = 36;               // VN
 const uint8_t PIN_SERVO_H = 25, PIN_SERVO_V = 26;
 const uint8_t PIN_PIR = 27;
@@ -66,7 +66,8 @@ const int ACCION_PULSO_BOMBA = 1, ACCION_VENTILADOR = 2, ACCION_POSICION_SERVO =
 const float FACTOR_DIVISOR_PANEL = 1.0f;                 // paneles directos al pin (sin divisor); con divisor 2x330 Ω: 2.0
 const int   POT_MAX_LECTURA = 205;                       // A0 del NodeMCU con su divisor (≈ 0.66 V)
 const unsigned long CALENTAMIENTO_PIR_MS   = 60000;
-const unsigned long PIR_CONFIRMACION_MS    = 1500;       // el PIR debe marcar HIGH 1.5 s seguidos para contar
+const unsigned long PIR_CONFIRMACION_MS    = 400;        // un pulso del PIR cuenta si dura al menos 0.4 s (los suyos duran ~1 s)
+const unsigned long PIR_VENTANA_MS         = 10000;      // movimiento = 2 pulsos en menos de 10 s
 const unsigned long PASO_SERVO_MS          = 10;         // 1° cada 10 ms = 100°/s
 const unsigned long ESPERA_PASO_MS         = 50;         // pausa con V = 75° antes de cruzar el obstáculo
 const int           LDR_OSCURIDAD          = 30;         // promedio menor: no hay luz suficiente para seguir
@@ -353,11 +354,18 @@ class Seguridad {
 
   void actualizar(unsigned long ahora) {
     if (ahora < CALENTAMIENTO_PIR_MS) return;
-    // Menos sensible: solo cuenta si el PIR marca HIGH PIR_CONFIRMACION_MS seguidos (ignora picos)
+    // Menos sensible: un pulso cuenta si dura al menos PIR_CONFIRMACION_MS (ignora picos de ruido)
+    // y solo hay "movimiento" con 2 pulsos separados por menos de PIR_VENTANA_MS
     bool crudo = digitalRead(PIN_PIR) == HIGH;
-    if (!crudo) altoDesde_ = 0;
+    if (!crudo) { altoDesde_ = 0; pulsoContado_ = false; dobleConfirmado_ = false; }
     else if (altoDesde_ == 0) altoDesde_ = ahora;
-    bool hay = crudo && ahora - altoDesde_ >= PIR_CONFIRMACION_MS;
+    if (crudo && !pulsoContado_ && ahora - altoDesde_ >= PIR_CONFIRMACION_MS) {
+      pulsoContado_ = true;
+      dobleConfirmado_ = ultimoPulso_ != 0 && ahora - ultimoPulso_ <= PIR_VENTANA_MS;
+      ultimoPulso_ = ahora;
+      if (!dobleConfirmado_) Serial.println("[N4] PIR: pulso 1 de 2 (falta otro en 10 s)");
+    }
+    bool hay = crudo && dobleConfirmado_;
     if (hay) { ultimoMovimiento_ = ahora; huboMovimiento_ = true; }
     if (hay != movimiento_) {
       movimiento_ = hay;
@@ -375,7 +383,8 @@ class Seguridad {
 
  private:
   bool movimiento_ = false, huboMovimiento_ = false, pendiente_ = false;
-  unsigned long ultimoMovimiento_ = 0, altoDesde_ = 0;
+  unsigned long ultimoMovimiento_ = 0, altoDesde_ = 0, ultimoPulso_ = 0;
+  bool pulsoContado_ = false, dobleConfirmado_ = false;
 };
 
 // =====================================================================

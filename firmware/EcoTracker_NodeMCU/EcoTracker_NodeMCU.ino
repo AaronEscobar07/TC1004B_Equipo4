@@ -18,9 +18,9 @@
 #include <math.h>
 
 // ---------------------- 1. Configuración (EDITAR) ----------------------
-const char* WIFI_SSID = "IZZI-1473";
-const char* WIFI_PASS = "3HyXeji3";
-const char* API_BASE  = "http://192.168.1.36:3000/api"; // IP de la laptop en el hotspot: ipconfig getifaddr en0
+const char* WIFI_SSID = "NOMBRE_WIFI";
+const char* WIFI_PASS = "CONTRASENA_WIFI";
+const char* API_BASE  = "http://IP_DE_LA_LAPTOP:3000/api";  // IP de la laptop en el hotspot: ipconfig getifaddr en0
 
 // Tanque: distancia real del HC-SR04 (en la tapa) al fondo, y altura útil del agua
 const float DIST_SENSOR_FONDO_CM = 10.0f;   // medir en la maqueta
